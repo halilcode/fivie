@@ -40,6 +40,8 @@ def fake_get(path, **params):
         "/tv/999": {**DARK_SERIES, "number_of_seasons": 1, "status": "Returning Series", "created_by": [],
                     "credits": {"cast": [], "crew": []}},
         "/search/multi": {"results": [MOVIE_550_LIST, {"id": 1, "media_type": "person", "name": "Kişi"}]},
+        "/discover/movie": {"results": [MOVIE_550_LIST], "total_pages": 1},
+        "/discover/tv": {"results": [DARK_SERIES], "total_pages": 1},
         "/search/movie": {"results": []},
         "/search/tv": {"results": []},
     }
@@ -80,6 +82,17 @@ class TMDBTests(TestCase):
         new_series = Title.objects.get(tmdb_id=999)
         self.assertEqual(sorted(g.name for g in new_series.genres.all()), ["Bilim Kurgu", "Fantastik"])
         self.assertIsNone(new_series.tmdb_synced_at)
+
+    def test_by_year_scan_then_details(self, get):
+        call_command("tmdb_import", "--sources", "--by-year", "--from-year", "1999", "--to-year", "1999", stdout=StringIO())
+        discover = [c for c in get.call_args_list if c.args[0] == "/discover/movie"]
+        self.assertEqual(discover[0].kwargs["primary_release_year"], 1999)
+        self.assertEqual(discover[0].kwargs["sort_by"], "vote_count.desc")
+        t = Title.objects.get(kind=Title.FILM, tmdb_id=550)
+        self.assertIsNone(t.tmdb_synced_at)
+        call_command("tmdb_import", "--details", stdout=StringIO())
+        t.refresh_from_db()
+        self.assertEqual(t.director, "David Fincher")
 
     def test_title_page_enriches_lite_titles(self, _):
         call_command("tmdb_import", "--sources", "popular", "--pages", "1", stdout=StringIO())

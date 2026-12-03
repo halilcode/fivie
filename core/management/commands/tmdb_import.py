@@ -1,18 +1,21 @@
 """TMDB'den film ve dizileri toplu içe aktarır.
 
 Örnekler:
-  python manage.py tmdb_import                                  # varsayılan: popüler, en iyi, trend, Türk yapımları (10'ar sayfa)
-  python manage.py tmdb_import --sources popular top_rated --pages 50
-  python manage.py tmdb_import --details                        # yönetmen, oyuncu, süre gibi ayrıntıları da hemen çek
-  python manage.py tmdb_import --title "Kış Uykusu"              # tek bir yapımı arayıp ekle
-  python manage.py tmdb_import --only-match                     # yalnızca TMDB kimliği olmayan mevcut yapımları eşleştir
+  python manage.py tmdb_import                            # en popüler + en iyi + trend + vizyondakiler (TMDB'nin izin verdiği en fazla sayfa)
+  python manage.py tmdb_import --by-year                  # ardından: her yılın en çok oy alan film ve dizileri (derin katalog)
+  python manage.py tmdb_import --by-year --min-votes 5    # daha da geniş (daha az bilinen yapımlar dahil)
+  python manage.py tmdb_import --details                  # ayrıntısı eksik tüm yapımları tamamla (popülerden başlayarak)
+  python manage.py tmdb_import --title "Kış Uykusu"        # tek yapım
+  python manage.py tmdb_import --all                      # hepsi sırayla: popüler -> yıl yıl derin tarama -> ayrıntılar
 
-Not: Her liste sayfası 20 yapım getirir. --details olmadan ayrıntılar, yapım sayfası ilk açıldığında otomatik tamamlanır.
+Ayrıntılar (yönetmen, oyuncular, süre, sezon) --details olmadan da yapım sayfası ilk açıldığında otomatik tamamlanır.
 """
 
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from core import tmdb
 from core.models import Title
@@ -22,27 +25,56 @@ class Command(BaseCommand):
     help = "TMDB'den film ve dizi verisi (afişlerle birlikte) içe aktarır."
 
     def add_arguments(self, parser):
-        parser.add_argument("--sources", nargs="+", choices=sorted(tmdb.SOURCES),
-                            default=["popular", "top_rated", "trending", "turkish"])
-        parser.add_argument("--pages", type=int, default=10, help="Kaynak başına sayfa (1 sayfa = 20 yapım, en fazla 500)")
-        parser.add_argument("--details", action="store_true", help="Her yapımın ayrıntılarını da çek (daha yavaş)")
-        parser.add_argument("--workers", type=int, default=8, help="Ayrıntı çekerken eşzamanlı istek sayısı")
+        parser.add_argument("--sources", nargs="*", choices=sorted(tmdb.SOURCES),
+                            default=["popular", "top_rated", "trending", "now"])
+        parser.add_argument("--pages", type=int, default=500, help="Liste başına en fazla sayfa (1 sayfa = 20 yapım, TMDB sınırı 500)")
+        parser.add_argument("--by-year", action="store_true", help="Yıl yıl derin tarama yap")
+        parser.add_argument("--min-votes", type=int, default=20, help="Derin taramada en az oy sayısı (düşürdükçe katalog büyür)")
+        parser.add_argument("--from-year", type=int, default=1920)
+        parser.add_argument("--to-year", type=int, default=None)
+        parser.add_argument("--details", action="store_true", help="Ayrıntısı eksik yapımları tamamla")
+        parser.add_argument("--all", action="store_true", help="Listeler + yıl yıl tarama + ayrıntılar")
+        parser.add_argument("--workers", type=int, default=8, help="Eşzamanlı istek sayısı")
         parser.add_argument("--title", help="Tek bir yapımı TMDB'de ara ve en iyi eşleşmeyi ekle")
         parser.add_argument("--only-match", action="store_true", help="Yalnızca mevcut yapımları TMDB ile eşleştir")
 
-    def handle(self, *args, sources, pages, details, workers, title, only_match, **options):
+    def handle(self, *args, **o):
         if not tmdb.enabled():
             raise CommandError("TMDB_API_KEY tanımlı değil. Proje kökündeki .env dosyasına TMDB_API_KEY=... satırını ekleyin.")
+        self.workers = max(1, min(o["workers"], 16))
+        self.started = time.monotonic()
         try:
-            if title:
-                return self.import_one(title)
+            if o["title"]:
+                return self.import_one(o["title"])
             self.match_existing()
-            if not only_match:
-                self.import_sources(sources, max(1, min(pages, 500)), details, workers)
+            # Eşleşmemiş kayıt kaldıysa listelerde ad ile eşleştirmeye devam et, yoksa hız için atla
+            self.need_match = Title.objects.filter(tmdb_id__isnull=True).exists()
+            if o["only_match"]:
+                return
+            only_details = o["details"] and not o["all"] and not o["by_year"]
+            if not only_details:
+                self.import_lists(o["sources"], max(1, min(o["pages"], 500)))
+            if o["by_year"] or o["all"]:
+                self.import_by_year(o["from_year"], o["to_year"] or tmdb.current_year(), o["min_votes"])
+            if o["details"] or o["all"]:
+                self.import_details()
         except tmdb.TMDBError as e:
             raise CommandError(str(e))
+        self.log(self.style.SUCCESS(f"Bitti. Katalogda toplam {Title.objects.count():,} yapım var."))
 
     # ------------------------------------------------------------------
+
+    def log(self, msg):
+        m, s = divmod(int(time.monotonic() - self.started), 60)
+        self.stdout.write(f"[{m:02d}:{s:02d}] {msg}")
+        self.stdout.flush()
+
+    def save_page(self, items):
+        """Bir sayfadaki yapımları tek işlemde yazar (SQLite'ta çok daha hızlı)."""
+        with transaction.atomic():
+            for kind, tmdb_id, data in items:
+                tmdb.upsert(kind, tmdb_id, data, match=self.need_match)
+        return len(items)
 
     def import_one(self, query):
         results = tmdb.search(query, limit=5)
@@ -56,46 +88,53 @@ class Command(BaseCommand):
         pending = list(Title.objects.filter(tmdb_id__isnull=True))
         if not pending:
             return
-        self.stdout.write(f"TMDB kimliği olmayan {len(pending)} yapım eşleştiriliyor…")
+        self.log(f"TMDB kimliği olmayan {len(pending)} yapım eşleştiriliyor…")
         matched = 0
         for t in pending:
             try:
                 if tmdb.match_existing(t):
                     matched += 1
-                else:
-                    self.stdout.write(self.style.WARNING(f"  eşleşmedi: {t}"))
             except tmdb.TMDBNotFound:
-                self.stdout.write(self.style.WARNING(f"  bulunamadı: {t}"))
-        self.stdout.write(self.style.SUCCESS(f"{matched}/{len(pending)} yapım eşleşti ve afişi eklendi."))
+                pass
+        self.log(f"{matched}/{len(pending)} yapım eşleşti.")
 
-    def import_sources(self, sources, pages, details, workers):
-        seen, created = set(), 0
-        before = Title.objects.count()
+    def import_lists(self, sources, pages):
         for source in sources:
-            self.stdout.write(f"→ {source} ({pages} sayfa)…")
-            for kind, tmdb_id, data in tmdb.iter_source(source, pages):
-                if (kind, tmdb_id) in seen:
-                    continue
-                seen.add((kind, tmdb_id))
-                tmdb.upsert(kind, tmdb_id, data)
-                if len(seen) % 200 == 0:
-                    self.stdout.write(f"   {len(seen)} yapım işlendi")
-        created = Title.objects.count() - before
-        self.stdout.write(self.style.SUCCESS(f"{len(seen)} yapım işlendi, {created} yeni yapım eklendi."))
+            for kind, path, params in tmdb.SOURCES[source]:
+                before, n = Title.objects.count(), 0
+                for items in tmdb.fetch_list(kind, path, params, pages, self.workers):
+                    n += self.save_page(items)
+                self.log(f"{source} / {Title(kind=kind).get_kind_display().lower()}: {n} işlendi, "
+                         f"+{Title.objects.count() - before} yeni (toplam {Title.objects.count():,})")
 
-        if details:
-            todo = list(Title.objects.filter(tmdb_id__isnull=False, tmdb_synced_at__isnull=True).values_list("kind", "tmdb_id"))
-            self.stdout.write(f"{len(todo)} yapımın ayrıntıları çekiliyor ({workers} eşzamanlı)…")
-            done = failed = 0
-            with ThreadPoolExecutor(max_workers=workers) as pool:
-                futures = {pool.submit(tmdb.fetch_detail, k, i): (k, i) for k, i in todo}
+    def import_by_year(self, from_year, to_year, min_votes):
+        self.log(f"Yıl yıl derin tarama: {to_year} → {from_year}, en az {min_votes} oy")
+        for year, kind, path, params in tmdb.year_specs(from_year, to_year, min_votes):
+            before, n = Title.objects.count(), 0
+            for items in tmdb.fetch_list(kind, path, params, 500, self.workers):
+                n += self.save_page(items)
+            if kind == Title.SERIES:  # her yılın sonunda bir satır
+                self.log(f"{year}: toplam {Title.objects.count():,} yapım")
+
+    def import_details(self):
+        # En popülerden başla: insanların en çok açacağı sayfalar önce tamamlansın
+        todo = list(Title.objects.filter(tmdb_id__isnull=False, tmdb_synced_at__isnull=True)
+                    .order_by("-popularity").values_list("kind", "tmdb_id"))
+        self.log(f"{len(todo):,} yapımın ayrıntıları çekiliyor ({self.workers} eşzamanlı)…")
+        done = failed = 0
+        chunk = 400
+        for i in range(0, len(todo), chunk):
+            part = todo[i:i + chunk]
+            with ThreadPoolExecutor(max_workers=self.workers) as pool:
+                futures = {pool.submit(tmdb.fetch_detail, k, t): (k, t) for k, t in part}
+                results = []
                 for fut in as_completed(futures):
-                    kind, tmdb_id = futures[fut]
                     try:
-                        tmdb.upsert(kind, tmdb_id, fut.result(), full=True)  # DB yazımı ana thread'de
-                        done += 1
+                        results.append((*futures[fut], fut.result()))
                     except tmdb.TMDBError:
                         failed += 1
-                    if (done + failed) % 200 == 0:
-                        self.stdout.write(f"   {done + failed}/{len(todo)}")
-            self.stdout.write(self.style.SUCCESS(f"Ayrıntılar tamam: {done} başarılı, {failed} başarısız."))
+            with transaction.atomic():
+                for kind, tmdb_id, data in results:
+                    tmdb.upsert(kind, tmdb_id, data, full=True, match=False)
+                    done += 1
+            self.log(f"ayrıntılar: {done + failed:,}/{len(todo):,} ({failed} başarısız)")

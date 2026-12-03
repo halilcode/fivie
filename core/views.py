@@ -75,13 +75,14 @@ def home(request):
     since = timezone.now() - timedelta(days=30)
     trending = (
         Title.objects.with_stats()
-        .annotate(buzz=Count("reviews", filter=Q(reviews__created_at__gte=since), distinct=True))
-        .filter(buzz__gt=0)
+        .filter(reviews__created_at__gte=since)
+        .annotate(buzz=Count("reviews", distinct=True))
         .order_by("-buzz", "-avg_rating")[:14]
     )
     popular_now = Title.objects.with_stats().filter(popularity__gt=0).exclude(poster_url="").order_by("-popularity")[:16]
-    top_rated = Title.objects.with_stats().filter(rating_count__gte=2).order_by("-avg_rating")[:14]
-    top_series = Title.objects.with_stats().filter(kind=Title.SERIES, rating_count__gte=2).order_by("-avg_rating")[:7]
+    rated = Title.objects.with_stats().filter(pk__in=TitleState.objects.filter(rating__isnull=False).values("title"))
+    top_rated = rated.filter(rating_count__gte=2).order_by("-avg_rating")[:14]
+    top_series = rated.filter(kind=Title.SERIES, rating_count__gte=2).order_by("-avg_rating")[:7]
     popular_reviews = reviews_for(request.user).exclude(text="").order_by("-like_count", "-created_at")[:6]
     featured_lists = lists_for(request.user).order_by("-like_count", "-updated_at")[:4]
 
@@ -132,9 +133,10 @@ def browse(request, kind=None):
     if sort == "populer":
         qs = qs.order_by("-popularity", "name")
     elif sort == "topluluk":
-        qs = qs.annotate(pop=Count("states", distinct=True)).order_by("-pop", "-popularity")
+        qs = qs.filter(states__isnull=False).annotate(pop=Count("states", distinct=True)).order_by("-pop", "-popularity")
     elif sort == "puan":
-        qs = qs.order_by(F("avg_rating").desc(nulls_last=True), "name")
+        qs = qs.filter(pk__in=TitleState.objects.filter(rating__isnull=False).values("title"))
+        qs = qs.order_by(F("avg_rating").desc(nulls_last=True), "-popularity")
     else:
         qs = qs.order_by(SORTS[sort][1], "name")
 
@@ -153,7 +155,13 @@ def search(request):
     q = request.GET.get("q", "").strip()
     titles, users, lists = [], [], []
     if q:
-        titles = Title.objects.with_stats().search(q)[:30]
+        nq = tr_normalize(q)
+        found = list(Title.objects.with_stats().search(q).order_by("-popularity")[:80])
+
+        def relevance(t):
+            names = [tr_normalize(n) for n in [t.name, t.original_name, *t.aka.split("|")] if n]
+            return (nq not in names, not any(n.startswith(nq) for n in names), -t.popularity)
+        titles = sorted(found, key=relevance)[:30]
         users = User.objects.select_related("profile").filter(
             Q(username__icontains=q) | Q(profile__display_name__icontains=q)
         )[:8]

@@ -44,10 +44,13 @@ Ardından http://localhost:8000 adresini aç.
    v3 "API Key" de, v4 "API Read Access Token" da çalışır.
 3. Toplu içe aktar:
    ```powershell
-   .venv\Scripts\python manage.py tmdb_import                         # popüler, en iyi, trend, Türk yapımları (10'ar sayfa)
-   .venv\Scripts\python manage.py tmdb_import --pages 100 --details    # çok daha geniş katalog, ayrıntılarla
-   .venv\Scripts\python manage.py tmdb_import --title "Kış Uykusu"     # tek yapım
+   .venv\Scripts\python manage.py tmdb_import --all                # önerilen: popüler -> yıl yıl derin tarama -> ayrıntılar
+   .venv\Scripts\python manage.py tmdb_import                      # yalnızca popüler / en iyi / trend / vizyondakiler (TMDB sınırı: liste başına 10.000)
+   .venv\Scripts\python manage.py tmdb_import --by-year --min-votes 5  # daha da geniş katalog
+   .venv\Scripts\python manage.py tmdb_import --details            # ayrıntısı eksikleri tamamla (popülerden başlar)
+   .venv\Scripts\python manage.py tmdb_import --title "Kış Uykusu"  # tek yapım
    ```
+   Komut tekrar çalıştırılabilir: var olanları günceller, eksikleri ekler.
 
 Nasıl çalışır:
 - Toplu içe aktarma liste verisini (ad, yıl, özet, afiş, tür, popülerlik) hızlıca çeker. Yönetmen, oyuncular, süre, sezon gibi ayrıntılar `--details` ile hemen, yoksa yapım sayfası ilk açıldığında otomatik tamamlanır.

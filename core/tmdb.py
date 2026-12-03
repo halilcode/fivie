@@ -4,6 +4,8 @@ Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmış veya serti
 """
 
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date
 import logging
 import time
 import urllib.error
@@ -172,8 +174,9 @@ def find_existing(kind, data):
     return None
 
 
-def upsert(kind, tmdb_id, data, full=False):
-    title = Title.objects.filter(kind=kind, tmdb_id=tmdb_id).first() or find_existing(kind, data)
+def upsert(kind, tmdb_id, data, full=False, match=True):
+    """Yapımı ekler/günceller. match=False: TMDB kimliği olmayan kayıtlarla ad eşleştirmesi yapma (toplu içe aktarmada hız için)."""
+    title = Title.objects.filter(kind=kind, tmdb_id=tmdb_id).first() or (find_existing(kind, data) if match else None)
     if title is None:
         title = Title(kind=kind)
     title.tmdb_id = tmdb_id
@@ -269,29 +272,45 @@ def remote_results(q, exclude_titles=(), limit=8):
 
 # ---------------------------------------------------------------- toplu içe aktarma
 
+# Liste kaynakları. TMDB her listede en fazla 500 sayfa (10.000 yapım) verir.
 SOURCES = {
     "popular": [(Title.FILM, "/movie/popular", {}), (Title.SERIES, "/tv/popular", {})],
     "top_rated": [(Title.FILM, "/movie/top_rated", {}), (Title.SERIES, "/tv/top_rated", {})],
     "trending": [(Title.FILM, "/trending/movie/week", {}), (Title.SERIES, "/trending/tv/week", {})],
     "now": [(Title.FILM, "/movie/now_playing", {}), (Title.SERIES, "/tv/on_the_air", {})],
-    "turkish": [
-        (Title.FILM, "/discover/movie", {"with_origin_country": "TR", "sort_by": "vote_count.desc"}),
-        (Title.SERIES, "/discover/tv", {"with_origin_country": "TR", "sort_by": "vote_count.desc"}),
-    ],
 }
 
 
-def iter_source(source, pages):
-    """Bir kaynağın sayfalarını gezer; (kind, tmdb_id, data) üretir."""
-    for kind, path, params in SOURCES[source]:
-        for page in range(1, pages + 1):
-            resp = get(path, page=page, **params)
-            for r in resp.get("results", []):
-                if r.get("adult"):
-                    continue
-                yield kind, r["id"], parse(kind, r)
-            if page >= min(resp.get("total_pages", 1), 500):
-                break
+def _page_items(kind, resp):
+    return [(kind, r["id"], parse(kind, r)) for r in resp.get("results", []) if not r.get("adult")]
+
+
+def fetch_list(kind, path, params, max_pages, workers=8):
+    """Bir listenin sayfalarını paralel çeker; her sayfa için [(kind, tmdb_id, data), ...] üretir."""
+    first = get(path, page=1, **params)
+    yield _page_items(kind, first)
+    last = min(first.get("total_pages", 1), max_pages, 500)
+    if last < 2:
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(get, path, page=p, **params) for p in range(2, last + 1)]
+        for fut in as_completed(futures):
+            try:
+                yield _page_items(kind, fut.result())
+            except TMDBNotFound:
+                continue
+
+
+def year_specs(from_year, to_year, min_votes):
+    """Yıl yıl derin tarama: her yılın en çok oy alan filmleri ve dizileri (yakın yıllardan geriye)."""
+    base = {"sort_by": "vote_count.desc", "include_adult": "false", "vote_count.gte": min_votes}
+    for y in range(to_year, from_year - 1, -1):
+        yield y, Title.FILM, "/discover/movie", {**base, "primary_release_year": y}
+        yield y, Title.SERIES, "/discover/tv", {**base, "first_air_date_year": y}
+
+
+def current_year():
+    return date.today().year
 
 
 def match_existing(title):
