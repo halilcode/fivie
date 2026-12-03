@@ -1,4 +1,4 @@
-"""Perde — Django ayarları."""
+"""fivie — Django ayarları."""
 
 import os
 from pathlib import Path

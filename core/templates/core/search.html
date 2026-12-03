@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load perde %}
-{% block title %}“{{ q }}” araması — Perde{% endblock %}
+{% load fivie %}
+{% block title %}“{{ q }}” araması — fivie{% endblock %}
 {% block content %}
 <h1 class="text-3xl font-extrabold text-white">{% if q %}“{{ q }}” için sonuçlar{% else %}Ara{% endif %}</h1>
 <form class="mt-4 max-w-lg" method="get"><input name="q" value="{{ q }}" placeholder="Film, dizi, oyuncu, yönetmen, kullanıcı…" class="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-white focus:border-orange-500/50 focus:outline-none" autofocus></form>
@@ -13,7 +13,7 @@
   {% endif %}
   {% if remote %}
     <h2 class="section-title mb-1 mt-10">TMDB'de bulunanlar</h2>
-    <p class="mb-4 text-sm text-zinc-500">Henüz Perde'de olmayan yapımlar. Tıkla, hemen eklensin.</p>
+    <p class="mb-4 text-sm text-zinc-500">Henüz fivie'de olmayan yapımlar. Tıkla, hemen eklensin.</p>
     <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
       {% for t in remote %}<div>{% poster t %}<p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ t.name }}</p><p class="text-xs text-zinc-500">{{ t.get_kind_display }}{% if t.year %} · {{ t.year }}{% endif %}</p></div>{% endfor %}
     </div>

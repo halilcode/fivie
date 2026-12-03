@@ -1,4 +1,4 @@
-# 🎬 Perde
+# fivie
 
 Türkçe film ve dizi puanlama topluluğu. Letterboxd / IMDb tarzı ama yerel.
 

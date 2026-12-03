@@ -68,7 +68,7 @@ def get(path, **params):
     if not key:
         raise TMDBError("TMDB_API_KEY tanımlı değil (.env dosyasına ekleyin).")
     params.setdefault("language", settings.TMDB_LANGUAGE)
-    headers = {"Accept": "application/json", "User-Agent": "perde/0.1"}
+    headers = {"Accept": "application/json", "User-Agent": "fivie/0.1"}
     if key.startswith("eyJ"):  # v4 okuma token'ı
         headers["Authorization"] = f"Bearer {key}"
     else:  # v3 API anahtarı

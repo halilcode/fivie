@@ -110,7 +110,7 @@ def home(request):
 
 SORTS = {
     "populer": ("Popüler", None),
-    "topluluk": ("Perde'de çok izlenen", None),
+    "topluluk": ("fivie'de çok izlenen", None),
     "puan": ("En yüksek puan", None),
     "yeni": ("En yeni", "-year"),
     "eski": ("En eski", "year"),

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load perde humanize %}
-{% block title %}{{ person.profile.name }} (@{{ person.username }}) — Perde{% endblock %}
+{% load fivie humanize %}
+{% block title %}{{ person.profile.name }} (@{{ person.username }}) — fivie{% endblock %}
 {% block content %}
 <section class="relative overflow-hidden rounded-[2rem] border border-white/10 p-6 sm:p-8">
   <div class="absolute inset-0 -z-10" style="background:radial-gradient(70% 120% at 0% 0%,hsl({{ person.profile.hue }},80%,45%,.30),transparent 60%),radial-gradient(60% 100% at 100% 100%,rgba(236,72,153,.15),transparent 60%)"></div>

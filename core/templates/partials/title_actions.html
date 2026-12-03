@@ -1,4 +1,4 @@
-{% load perde %}
+{% load fivie %}
 <div id="actions" class="card overflow-visible p-4" x-data x-init="$dispatch('rated', {{ state.rating|default:0 }})">
   {% if user.is_authenticated %}
     <div class="grid grid-cols-3 gap-2 text-xs font-bold">

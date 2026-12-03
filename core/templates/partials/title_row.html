@@ -1,5 +1,5 @@
 {# Yatay kaydırılan afiş şeridi. Parametreler: items, rank (bool) #}
-{% load perde %}
+{% load fivie %}
 <div class="no-scrollbar -mx-4 flex snap-x scroll-px-4 overflow-x-auto px-4 pb-2 {% if rank %}gap-2 sm:gap-4{% else %}gap-3 sm:gap-4{% endif %}">
   {% for t in items %}
     <div class="group/rank flex shrink-0 snap-start">

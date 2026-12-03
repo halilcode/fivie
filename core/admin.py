@@ -39,5 +39,5 @@ class UserListAdmin(admin.ModelAdmin):
 
 
 admin.site.register([Profile, Follow, TitleState, WatchlistItem, Favorite, Comment])
-admin.site.site_header = "Perde Yönetim"
-admin.site.site_title = "Perde"
+admin.site.site_header = "fivie Yönetim"
+admin.site.site_title = "fivie"
