@@ -47,3 +47,19 @@
 .prose-review { white-space: pre-line; line-height: 1.7; }
 
 input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .6; }
+
+/* Gündem sıra numaraları: içi boş, kenarı turuncu-pembe; üzerine gelince dolar */
+.rank-num {
+  color: #0b0b10;
+  -webkit-text-stroke: 2px rgba(251, 146, 60, .7);
+  paint-order: stroke fill;
+  text-shadow: 0 8px 30px rgba(0, 0, 0, .6);
+  transition: color .3s, -webkit-text-stroke-color .3s;
+}
+.group\/rank:hover .rank-num {
+  color: transparent;
+  background: linear-gradient(180deg, #fb923c, #ec4899);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke-color: transparent;
+}
