@@ -57,7 +57,28 @@ Nasıl çalışır:
 - **Arama TMDB'ye bağlıdır:** sitede olmayan herhangi bir film/dizi aranınca "TMDB'den ekle" altında çıkar; tıklanınca bilgileri ve afişiyle eklenir. Listelere de doğrudan TMDB'den yapım eklenebilir. Böylece tüm TMDB kataloğu erişilebilir.
 - Elle/seed ile eklenmiş yapımlar ad + yıl ile TMDB kaydıyla eşleştirilir, kopya oluşmaz.
 - Türkçe veri (`tr-TR`) önceliklidir; Türkçe özet yoksa İngilizcesi kullanılır.
-- TMDB kullanım koşulları gereği sayfa altında atıf gösterilir.
+- TMDB kullanım koşulları gereği her sayfanın altında ve `/hakkinda/` sayfasında TMDB'nin onaylı logosu ve resmî atıf metni gösterilir.
+
+### TMDB koşulları (önemli)
+
+- **Ücretsiz kullanım yalnızca ticari olmayan siteler içindir.** Reklam, ücretli üyelik gibi gelir modelleri ticari sayılır; bunlardan önce TMDB ile ticari lisans anlaşması yapılmalı (sales@themoviedb.org).
+- **TMDB verisi en fazla 6 ay saklanabilir.** Şu komutu düzenli (ör. haftada bir, zamanlanmış görevle) çalıştırın:
+  ```powershell
+  .venv\Scripts\python manage.py tmdb_import --refresh
+  ```
+  `TMDB_REFRESH_DAYS` (varsayılan 150) günden eski kayıtları yeniden çeker; TMDB'den silinmiş ve sitede kullanılmayan yapımları kaldırır, kullanılanları raporlar. Verisi eskimiş bir yapımın sayfası açıldığında da otomatik tazelenir.
+- TMDB lisansı sona ererse tüm TMDB verisi silinmelidir.
+
+## Yayına almadan önce
+
+1. Örnek kullanıcıları ve içeriklerini sil (önce neyin silineceğini gösterir):
+   ```powershell
+   .venv\Scripts\python manage.py demo_sil
+   .venv\Scripts\python manage.py demo_sil --onay
+   ```
+2. `.env` dosyasına `CONTACT_EMAIL=` ekle: Hakkında sayfasında telif ve içerik kaldırma talepleri için gösterilir.
+3. Kullanım koşulları ve KVKK aydınlatma metni / çerez bilgilendirmesi ekle (bir hukukçuya kontrol ettir).
+4. `tmdb_import --refresh` için zamanlanmış görev kur.
 
 ## Testler
 

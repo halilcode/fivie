@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
@@ -208,7 +209,7 @@ def tmdb_open(request, kind, tmdb_id):
 
 def title_detail(request, slug):
     base = get_object_or_404(Title, slug=slug)
-    if base.tmdb_id and not base.tmdb_synced_at:
+    if base.tmdb_id and tmdb.is_stale(base):
         tmdb.enrich(base)
     title = get_object_or_404(Title.objects.with_stats().prefetch_related("genres"), slug=slug)
     reviews = reviews_for(request.user).filter(title=title)
@@ -578,6 +579,13 @@ def settings_view(request):
         messages.success(request, "Profilin güncellendi.")
         return redirect("profile", username=request.user.username)
     return render(request, "core/settings.html", {"form": form})
+
+
+def about(request):
+    return render(request, "core/about.html", {
+        "contact_email": settings.CONTACT_EMAIL,
+        "title_count": Title.objects.count(),
+    })
 
 
 # ---------------------------------------------------------------- hesap

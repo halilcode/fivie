@@ -1,5 +1,6 @@
 """TMDB entegrasyonu testleri. Ağ kullanılmaz; core.tmdb.get sahte yanıtlarla değiştirilir."""
 
+from datetime import timedelta
 from io import StringIO
 from unittest import mock
 
@@ -8,9 +9,10 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from . import tmdb
-from .models import ListItem, Title, UserList
+from .models import ListItem, Review, Title, TitleState, UserList
 
 MOVIE_550_LIST = {"id": 550, "title": "Dövüş Kulübü", "original_title": "Fight Club", "release_date": "1999-10-15",
                   "overview": "Uykusuzluk çeken bir adam…", "poster_path": "/fc.jpg", "backdrop_path": "/fcb.jpg",
@@ -167,3 +169,64 @@ class TMDBTests(TestCase):
         self.assertEqual(self.client.get(reverse("search"), {"q": "dövüş"}).status_code, 200)
         self.assertEqual(self.client.get(reverse("tmdb_open", args=["film", 550])).status_code, 404)
         get.assert_not_called()
+
+    def test_refresh_updates_stale_and_removes_unused_deleted_titles(self, _):
+        old = timezone.now() - timedelta(days=200)
+        fresh = timezone.now() - timedelta(days=10)
+        stale = Title.objects.create(kind=Title.FILM, name="Eski Ad", year=1999, tmdb_id=550, tmdb_synced_at=old)
+        recent = Title.objects.create(kind=Title.SERIES, name="Taze", year=2008, tmdb_id=1396, tmdb_synced_at=fresh)
+        gone = Title.objects.create(kind=Title.FILM, name="TMDB'den silinmiş", year=2001, tmdb_id=777, tmdb_synced_at=old)
+        gone_used = Title.objects.create(kind=Title.FILM, name="Silinmiş ama puanlı", year=2002, tmdb_id=778,
+                                         tmdb_synced_at=old)
+        TitleState.objects.create(user=self.user, title=gone_used, rating=8)
+
+        call_command("tmdb_import", "--refresh", stdout=StringIO())
+
+        stale.refresh_from_db()
+        self.assertEqual(stale.director, "David Fincher")
+        self.assertGreater(stale.tmdb_synced_at, fresh)
+        recent.refresh_from_db()
+        self.assertEqual(recent.tmdb_synced_at, fresh)  # 150 günden yeni: dokunulmadı
+        self.assertFalse(Title.objects.filter(pk=gone.pk).exists())
+        self.assertTrue(Title.objects.filter(pk=gone_used.pk).exists())  # kullanıcı verisi kaybolmasın
+
+    def test_title_page_refreshes_stale_data(self, _):
+        t = Title.objects.create(kind=Title.FILM, name="Dövüş Kulübü", year=1999, tmdb_id=550,
+                                 tmdb_synced_at=timezone.now() - timedelta(days=200))
+        self.assertContains(self.client.get(t.get_absolute_url()), "David Fincher")
+
+
+class SiteInfoTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", stdout=StringIO())
+
+    @override_settings(CONTACT_EMAIL="iletisim@example.com")
+    def test_about_page_has_tmdb_attribution_and_contact(self):
+        r = self.client.get(reverse("about"))
+        self.assertContains(r, "is not endorsed, certified, or otherwise approved by TMDB")
+        self.assertContains(r, "themoviedb.org/assets/v4/logos/v2/blue_square_2")
+        self.assertContains(r, "mailto:iletisim@example.com")
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, "themoviedb.org/assets/v4/logos/v2/blue_short")
+        self.assertContains(home, reverse("about"))
+
+    def test_demo_sil_only_removes_passwordless_demo_users(self):
+        User = get_user_model()
+        demo_reviews = Review.objects.filter(user__username="selin").count()
+        self.assertGreater(demo_reviews, 0)
+        # aynı adı taşıyan gerçek bir kullanıcı olsaydı dokunulmamalı: mert'e şifre ver
+        mert = User.objects.get(username="mert")
+        mert.set_password("gercek-sifre-123")
+        mert.save()
+
+        out = StringIO()
+        call_command("demo_sil", stdout=out)
+        self.assertIn("Hiçbir şey silinmedi", out.getvalue())
+        self.assertTrue(User.objects.filter(username="selin").exists())
+
+        call_command("demo_sil", "--onay", stdout=StringIO())
+        self.assertFalse(User.objects.filter(username="selin").exists())
+        self.assertFalse(Review.objects.filter(user__username="selin").exists())
+        self.assertTrue(User.objects.filter(username="mert").exists())
+        self.assertTrue(Title.objects.exists())

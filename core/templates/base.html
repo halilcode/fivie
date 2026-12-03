@@ -99,10 +99,14 @@
 
   <footer class="border-t border-white/5 py-10 text-center text-sm text-zinc-500">
     <p class="flex items-center justify-center gap-1.5">{% include "partials/logo.html" with cls="h-5 w-5" uid="f" %}<span class="font-bold text-zinc-300">fivie</span> · izle, puanla, paylaş. Türkçe film ve dizi topluluğu.</p>
-    <p class="mx-auto mt-3 flex max-w-xl items-center justify-center gap-2 px-4 text-xs text-zinc-600">
-      <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="shrink-0 rounded bg-gradient-to-r from-[#90cea1] to-[#01b4e4] px-1.5 py-0.5 font-black text-[#0d253f]">TMDB</a>
-      Film ve dizi verileri ile görseller TMDB'den alınır. Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmış veya sertifikalandırılmış değildir.
-    </p>
+    <p class="mt-2"><a href="{% url 'about' %}" class="text-zinc-400 transition hover:text-white">Hakkında</a></p>
+    <div class="mx-auto mt-4 flex max-w-xl flex-col items-center gap-2 px-4 text-xs text-zinc-600 sm:flex-row sm:text-left">
+      <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="shrink-0" aria-label="The Movie Database (TMDB)">
+        <img src="{{ tmdb_logo_short }}" alt="The Movie Database (TMDB)" class="h-2.5 w-auto" loading="lazy">
+      </a>
+      <p>This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+        <span class="block">Bu site TMDB'yi ve TMDB API'lerini kullanır ancak TMDB tarafından desteklenmiş, onaylanmış ya da sertifikalandırılmış değildir.</span></p>
+    </div>
   </footer>
 
   {# ---------- Bildirim balonları ---------- #}

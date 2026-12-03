@@ -7,15 +7,23 @@
   python manage.py tmdb_import --details                  # ayrıntısı eksik tüm yapımları tamamla (popülerden başlayarak)
   python manage.py tmdb_import --title "Kış Uykusu"        # tek yapım
   python manage.py tmdb_import --all                      # hepsi sırayla: popüler -> yıl yıl derin tarama -> ayrıntılar
+  python manage.py tmdb_import --refresh                  # TMDB_REFRESH_DAYS (150) günden eski verileri tazele
+
+TMDB koşulları, TMDB'den alınan verinin 6 aydan uzun saklanmasını yasaklar. --refresh komutunu düzenli
+(ör. haftada bir) çalıştırın: eski kayıtlar yeniden çekilir, TMDB'den silinmiş ve sitede kullanılmayan yapımlar kaldırılır.
 
 Ayrıntılar (yönetmen, oyuncular, süre, sezon) --details olmadan da yapım sayfası ilk açıldığında otomatik tamamlanır.
 """
 
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import timedelta
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from core import tmdb
 from core.models import Title
@@ -37,6 +45,10 @@ class Command(BaseCommand):
         parser.add_argument("--to-year", type=int, default=None)
         parser.add_argument("--details", action="store_true", help="Ayrıntısı eksik yapımları tamamla")
         parser.add_argument("--all", action="store_true", help="Listeler + yıl yıl tarama + ayrıntılar")
+        parser.add_argument("--refresh", action="store_true",
+                            help="Son güncellemesi --older-than günden eski (ya da hiç ayrıntısı çekilmemiş) yapımları tazele")
+        parser.add_argument("--older-than", type=int, default=settings.TMDB_REFRESH_DAYS,
+                            help="--refresh için gün sınırı (varsayılan TMDB_REFRESH_DAYS, 150)")
         parser.add_argument("--workers", type=int, default=8, help="Eşzamanlı istek sayısı")
         parser.add_argument("--title", help="Tek bir yapımı TMDB'de ara ve en iyi eşleşmeyi ekle")
         parser.add_argument("--only-match", action="store_true", help="Yalnızca mevcut yapımları TMDB ile eşleştir")
@@ -54,6 +66,8 @@ class Command(BaseCommand):
             self.need_match = Title.objects.filter(tmdb_id__isnull=True).exists()
             if o["only_match"]:
                 return
+            if o["refresh"]:
+                return self.refresh(o["older_than"])
             self.target = o["target"]
             only_details = o["details"] and not o["all"] and not o["by_year"] and not o["by_votes"]
             if not only_details and not self.reached():
@@ -148,12 +162,15 @@ class Command(BaseCommand):
             if kind == Title.SERIES:  # her yılın sonunda bir satır
                 self.log(f"{year}: toplam {Title.objects.count():,} yapım")
 
-    def import_details(self):
+    def import_details(self, queryset=None, label="ayrıntılar"):
+        """Ayrıntıları çeker. Döndürür: TMDB'de artık bulunmayan (kind, tmdb_id) listesi."""
+        if queryset is None:
+            queryset = Title.objects.filter(tmdb_id__isnull=False, tmdb_synced_at__isnull=True)
         # En popülerden başla: insanların en çok açacağı sayfalar önce tamamlansın
-        todo = list(Title.objects.filter(tmdb_id__isnull=False, tmdb_synced_at__isnull=True)
-                    .order_by("-popularity").values_list("kind", "tmdb_id"))
+        todo = list(queryset.order_by("-popularity").values_list("kind", "tmdb_id"))
         self.log(f"{len(todo):,} yapımın ayrıntıları çekiliyor ({self.workers} eşzamanlı)…")
         done = failed = 0
+        missing = []
         chunk = 400
         for i in range(0, len(todo), chunk):
             part = todo[i:i + chunk]
@@ -163,10 +180,36 @@ class Command(BaseCommand):
                 for fut in as_completed(futures):
                     try:
                         results.append((*futures[fut], fut.result()))
+                    except tmdb.TMDBNotFound:
+                        missing.append(futures[fut])
                     except tmdb.TMDBError:
                         failed += 1
             with transaction.atomic():
                 for kind, tmdb_id, data in results:
                     tmdb.upsert(kind, tmdb_id, data, full=True, match=False)
                     done += 1
-            self.log(f"ayrıntılar: {done + failed:,}/{len(todo):,} ({failed} başarısız)")
+            self.log(f"{label}: {done + failed + len(missing):,}/{len(todo):,} "
+                     f"({failed} başarısız, {len(missing)} TMDB'de yok)")
+        return missing
+
+    def refresh(self, days):
+        cutoff = timezone.now() - timedelta(days=days)
+        stale = Title.objects.filter(tmdb_id__isnull=False).filter(
+            Q(tmdb_synced_at__isnull=True) | Q(tmdb_synced_at__lt=cutoff))
+        self.log(f"{days} günden eski TMDB verileri tazeleniyor…")
+        missing = self.import_details(stale, label="tazeleme")
+        if not missing:
+            return
+        # TMDB'den silinmiş yapımlar: kimse kullanmıyorsa kaldır, kullanılıyorsa yöneticiye bildir
+        removed = kept = 0
+        for kind, tmdb_id in missing:
+            t = Title.objects.filter(kind=kind, tmdb_id=tmdb_id).first()
+            if t is None:
+                continue
+            if tmdb.in_use(t):
+                kept += 1
+                self.log(self.style.WARNING(f"TMDB'de yok ama sitede kullanılıyor: {t} (#{t.pk}). Yönetim panelinden kontrol edin."))
+            else:
+                t.delete()
+                removed += 1
+        self.log(f"TMDB'den silinmiş {removed} yapım kaldırıldı, {kept} yapım kullanımda olduğu için bırakıldı.")

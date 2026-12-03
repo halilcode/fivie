@@ -37,6 +37,7 @@ urlpatterns = [
     path("giris/", auth_views.LoginView.as_view(redirect_authenticated_user=True), name="login"),
     path("cikis/", auth_views.LogoutView.as_view(), name="logout"),
     path("ayarlar/", views.settings_view, name="settings"),
+    path("hakkinda/", views.about, name="about"),
 
     path("@<str:username>/", views.profile, name="profile"),
     path("@<str:username>/takip/", views.toggle_follow, name="toggle_follow"),

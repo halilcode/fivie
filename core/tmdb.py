@@ -5,7 +5,7 @@ Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmış veya serti
 
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date
+from datetime import date, timedelta
 import logging
 import time
 import urllib.error
@@ -214,9 +214,22 @@ def import_title(kind, tmdb_id):
     return upsert(kind, tmdb_id, fetch_detail(kind, tmdb_id), full=True)
 
 
+def is_stale(title):
+    """Ayrıntısı hiç çekilmemiş ya da TMDB_REFRESH_DAYS günden eski mi? (TMDB: en fazla 6 ay saklama)"""
+    if not title.tmdb_synced_at:
+        return True
+    return title.tmdb_synced_at < timezone.now() - timedelta(days=settings.TMDB_REFRESH_DAYS)
+
+
+def in_use(title):
+    """Yapım herhangi bir kullanıcı içeriğinde (puan, inceleme, liste, favori, izleme listesi) geçiyor mu?"""
+    return any(rel.exists() for rel in (title.states, title.reviews, title.list_items,
+                                         title.favorited, title.watchlisted))
+
+
 def enrich(title):
-    """Yalnızca liste verisiyle eklenmiş bir yapımın yönetmen, oyuncu, süre gibi ayrıntılarını tamamlar."""
-    if not (enabled() and title.tmdb_id) or title.tmdb_synced_at:
+    """Liste verisiyle eklenmiş ya da verisi eskimiş bir yapımın ayrıntılarını TMDB'den (yeniden) çeker."""
+    if not (enabled() and title.tmdb_id) or not is_stale(title):
         return title
     try:
         return import_title(title.kind, title.tmdb_id)

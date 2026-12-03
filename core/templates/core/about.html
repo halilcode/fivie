@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Hakkında — fivie{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-6">
+  <div class="flex items-center gap-3">
+    {% include "partials/logo.html" with cls="h-12 w-12" uid="a" %}
+    <h1 class="text-3xl font-extrabold text-white">fivie hakkında</h1>
+  </div>
+
+  <section class="card space-y-3 p-6 text-zinc-300">
+    <p>fivie, film ve dizileri puanlayıp düşüncelerini yazabileceğin, listeler oluşturup başkalarının incelemelerini beğenip yorumlayabileceğin Türkçe bir topluluk.</p>
+    <p>Katalogda şu an <span class="font-bold text-white">{{ title_count|intcomma }}</span> film ve dizi var.</p>
+  </section>
+
+  <section class="card space-y-4 p-6" id="tmdb">
+    <h2 class="text-lg font-bold text-white">Veriler ve görseller</h2>
+    <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="inline-block" aria-label="The Movie Database (TMDB)">
+      <img src="{{ tmdb_logo_square }}" alt="The Movie Database (TMDB)" class="h-14 w-auto">
+    </a>
+    <p class="text-sm text-zinc-300">Film ve dizi bilgileri (ad, özet, yıl, tür, oyuncu ve yönetmen bilgileri) ile afiş ve arka plan görselleri
+      <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="font-semibold text-sky-400 hover:underline">The Movie Database (TMDB)</a>'den alınır.</p>
+    <p class="text-sm text-zinc-400">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+    <p class="text-sm text-zinc-400">Bu site TMDB'yi ve TMDB API'lerini kullanır ancak TMDB tarafından desteklenmiş, onaylanmış ya da sertifikalandırılmış değildir.</p>
+    <p class="text-sm text-zinc-400">Afiş ve görsellerin hakları ilgili yapım ve dağıtım şirketlerine aittir; yalnızca yapımları tanıtmak amacıyla gösterilir.</p>
+  </section>
+
+  <section class="card space-y-3 p-6">
+    <h2 class="text-lg font-bold text-white">İletişim ve içerik kaldırma</h2>
+    <p class="text-sm text-zinc-300">Hakkınızı ihlal ettiğini düşündüğünüz bir görsel, bilgi ya da kullanıcı içeriği varsa bize yazın; inceleyip kaldıralım.</p>
+    {% if contact_email %}
+      <a href="mailto:{{ contact_email }}" class="btn-primary inline-block">{{ contact_email }}</a>
+    {% else %}
+      <p class="text-sm text-zinc-500">İletişim adresi yakında eklenecek.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

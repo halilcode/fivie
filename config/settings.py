@@ -53,6 +53,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.site",
             ],
         },
     },
@@ -93,3 +94,8 @@ LOGOUT_REDIRECT_URL = "home"
 # Film/dizi verisi ve afişler için TMDB anahtarı (v3 API key veya v4 okuma token'ı)
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
 TMDB_LANGUAGE = os.environ.get("TMDB_LANGUAGE", "tr-TR")
+# TMDB kullanım koşulları: veriler en fazla 6 ay saklanabilir. `tmdb_import --refresh` bundan eski kayıtları tazeler.
+TMDB_REFRESH_DAYS = int(os.environ.get("TMDB_REFRESH_DAYS", "150"))
+
+# Hakkında sayfasında gösterilen iletişim adresi (telif / içerik kaldırma talepleri için)
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
