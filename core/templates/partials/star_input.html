@@ -1,0 +1,18 @@
+{# Yarım yıldız destekli 5 yıldızlı puan girişi. Parametreler: name, value (1–10), autosubmit (bool), size #}
+<div x-data="{v: {{ value|default:0 }}, h: 0,
+              fill(i){ const x = this.h || this.v; return x >= i*2 ? 100 : (x == i*2-1 ? 50 : 0) },
+              pick(n){ this.v = (this.v === n ? 0 : n); this.$refs.inp.value = this.v; {% if autosubmit %}this.$nextTick(() => this.$refs.inp.form.requestSubmit());{% endif %} }}"
+     class="inline-flex select-none items-center" @mouseleave="h=0"{% if listen %} @rated.window="v = $event.detail"{% endif %}>
+  <input type="hidden" name="{{ name|default:'rating' }}" x-ref="inp" :value="v">
+  <template x-for="i in 5" :key="i">
+    <div class="relative {{ size|default:'h-9 w-9' }} transition-transform hover:scale-110">
+      <svg viewBox="0 0 24 24" class="absolute inset-0 h-full w-full fill-zinc-700/80"><path d="M12 2.5l2.95 6 6.6.96-4.78 4.65 1.13 6.57L12 17.58l-5.9 3.1 1.13-6.57L2.45 9.46l6.6-.96z"/></svg>
+      <div class="absolute inset-0 overflow-hidden transition-[width] duration-100" :style="`width:${fill(i)}%`">
+        <svg viewBox="0 0 24 24" class="{{ size|default:'h-9 w-9' }} max-w-none fill-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,.6)]"><path d="M12 2.5l2.95 6 6.6.96-4.78 4.65 1.13 6.57L12 17.58l-5.9 3.1 1.13-6.57L2.45 9.46l6.6-.96z"/></svg>
+      </div>
+      <button type="button" class="absolute inset-y-0 left-0 w-1/2" @mouseenter="h=i*2-1" @click="pick(i*2-1)" :aria-label="`${i-0.5} yıldız`"></button>
+      <button type="button" class="absolute inset-y-0 right-0 w-1/2" @mouseenter="h=i*2" @click="pick(i*2)" :aria-label="`${i} yıldız`"></button>
+    </div>
+  </template>
+  <span class="ml-2 w-10 text-sm font-bold text-amber-300" x-text="(h||v) ? ((h||v)/2).toString().replace('.', ',') : ''"></span>
+</div>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load perde %}
+{% block content %}
+<div class="mx-auto max-w-xl">
+  <h1 class="text-2xl font-extrabold text-white">Kaydı düzenle · {{ title.name }}</h1>
+  <form method="post" class="card mt-6 space-y-4 p-6">
+    {% csrf_token %}
+    <label class="block text-sm text-zinc-400">İzleme tarihi <span class="mt-1 block w-44">{{ form.watched_on }}</span></label>
+    <div><p class="mb-1 text-sm text-zinc-400">Puan</p>{% include "partials/star_input.html" with name="rating" value=review.rating autosubmit=False %}</div>
+    {{ form.text }}
+    <div class="flex gap-5 text-sm">
+      <label class="flex items-center gap-2">{{ form.spoiler }} ⚠ Spoiler içeriyor</label>
+      <label class="flex items-center gap-2">{{ form.rewatch }} ↻ Tekrar izledim</label>
+    </div>
+    <div class="flex justify-end gap-2"><a href="{{ review.get_absolute_url }}" class="btn-ghost">Vazgeç</a><button class="btn-primary">Kaydet</button></div>
+  </form>
+</div>
+{% endblock %}

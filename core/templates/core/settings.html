@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Ayarlar — Perde{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-lg">
+  <h1 class="text-3xl font-extrabold text-white">Ayarlar</h1>
+  <form method="post" class="card mt-6 space-y-4 p-6">
+    {% csrf_token %}
+    {% for f in form %}<label class="block text-sm font-semibold text-zinc-300">{{ f.label|capfirst }} <span class="mt-1 block">{{ f }}</span>{{ f.errors }}</label>{% endfor %}
+    <div class="flex justify-end"><button class="btn-primary">Kaydet</button></div>
+  </form>
+</div>
+{% endblock %}

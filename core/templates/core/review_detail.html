@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load perde humanize %}
+{% block title %}{{ review.user.profile.name }} · {{ review.title.name }} — Perde{% endblock %}
+{% block content %}
+<div class="mx-auto grid max-w-4xl gap-8 md:grid-cols-[180px_1fr]">
+  <div class="mx-auto w-40 md:w-full">{% poster review.title %}</div>
+  <div class="min-w-0">
+    <a href="{% url 'profile' review.user.username %}" class="flex items-center gap-3">
+      {% avatar review.user "h-10 w-10" %}
+      <div><p class="font-bold text-white">{{ review.user.profile.name }}</p><p class="text-xs text-zinc-500">@{{ review.user.username }}</p></div>
+    </a>
+    <h1 class="mt-5 text-3xl font-extrabold text-white"><a href="{{ review.title.get_absolute_url }}" class="hover:text-orange-300">{{ review.title.name }}</a> <span class="text-xl text-zinc-500">{{ review.title.year }}</span></h1>
+    <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-zinc-500">
+      {% if review.rating %}<span class="stars text-xl">{{ review.rating|stars }}</span>{% endif %}
+      {% if review.watched_on %}<span>{{ review.watched_on|date:"j F Y" }} tarihinde izledi</span>{% endif %}
+      {% if review.rewatch %}<span class="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-bold text-sky-300">↻ tekrar</span>{% endif %}
+    </div>
+
+    {% if review.text %}
+      <div class="relative mt-6" x-data="{show: {% if review.spoiler and review.user != user %}false{% else %}true{% endif %}}">
+        {% if review.spoiler %}<span class="mb-2 inline-flex rounded-full bg-pink-500/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink-300">⚠ Spoiler</span>{% endif %}
+        <p class="prose-review text-lg text-zinc-200" :class="show ? '' : 'spoiler-blur'">{{ review.text }}</p>
+        <button x-show="!show" @click="show=true" class="absolute inset-0 top-8 flex items-center justify-center">
+          <span class="rounded-full border border-pink-400/40 bg-black/70 px-4 py-2 text-sm font-bold text-pink-200 backdrop-blur">Spoiler içeriyor — yine de göster</span>
+        </button>
+      </div>
+    {% endif %}
+
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      {% url 'like_review' review.pk as like_url %}
+      {% include "partials/like_button.html" with url=like_url liked=review.liked count=review.like_count big=True %}
+      {% if likers %}<div class="flex -space-x-2">{% for u in likers %}<a href="{% url 'profile' u.username %}" title="{{ u.profile.name }}">{% avatar u "h-7 w-7 text-xs" %}</a>{% endfor %}</div>{% endif %}
+      {% if review.user == user %}
+        <div class="ml-auto flex gap-2">
+          <a href="{% url 'review_edit' review.pk %}" class="btn-ghost">Düzenle</a>
+          <form method="post" action="{% url 'review_delete' review.pk %}" onsubmit="return confirm('Bu kaydı silmek istediğine emin misin?')">{% csrf_token %}<button class="btn-ghost text-pink-300">Sil</button></form>
+        </div>
+      {% endif %}
+    </div>
+
+    <section id="yorumlar" class="mt-12">
+      <h2 class="section-title mb-4">💬 Yorumlar <span class="text-zinc-500">{{ comments|length }}</span></h2>
+      <div class="space-y-3">
+        {% for c in comments %}
+          <div class="card flex gap-3 p-4">
+            <a href="{% url 'profile' c.user.username %}">{% avatar c.user "h-8 w-8 text-xs" %}</a>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm"><a href="{% url 'profile' c.user.username %}" class="font-bold text-white">{{ c.user.profile.name }}</a> <span class="text-xs text-zinc-500">· {{ c.created_at|naturaltime }}</span></p>
+              <p class="prose-review mt-1 text-sm text-zinc-300">{{ c.text }}</p>
+            </div>
+            {% if user == c.user or user == review.user %}
+              <form method="post" action="{% url 'comment_delete' c.pk %}">{% csrf_token %}<button class="text-xs text-zinc-600 hover:text-pink-400" title="Sil">✕</button></form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p class="text-sm text-zinc-500">Henüz yorum yok. Sohbeti sen başlat!</p>
+        {% endfor %}
+      </div>
+      {% if user.is_authenticated %}
+        <form method="post" class="mt-4 flex items-start gap-3">
+          {% csrf_token %}
+          {% avatar user "h-9 w-9 text-sm" %}
+          <div class="flex-1">{{ form.text }}{{ form.text.errors }}</div>
+          <button class="btn-primary">Gönder</button>
+        </form>
+      {% else %}
+        <p class="mt-4 text-sm text-zinc-500"><a href="{% url 'login' %}?next={{ request.path|urlencode }}" class="font-bold text-orange-300">Giriş yap</a> ve yorum bırak.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

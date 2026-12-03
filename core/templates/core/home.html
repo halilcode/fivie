@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load perde humanize %}
+{% block content %}
+
+{# ---------- Karşılama ---------- #}
+{% if user.is_authenticated %}
+  <section class="rise mb-10 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-sm font-semibold text-zinc-500">Tekrar hoş geldin 👋</p>
+      <h1 class="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Bugün ne izledin, <span class="gradient-text">{{ user.profile.name }}</span>?</h1>
+    </div>
+    <a href="{% url 'films' %}" class="btn-primary">🎬 Keşfetmeye başla</a>
+  </section>
+{% else %}
+  <section class="rise relative mb-14 overflow-hidden rounded-[2rem] border border-white/10 px-6 py-14 sm:px-12 sm:py-20">
+    <div class="absolute inset-0 -z-10 bg-[radial-gradient(80%_120%_at_100%_0%,rgba(236,72,153,.25),transparent_60%),radial-gradient(70%_100%_at_0%_100%,rgba(249,115,22,.22),transparent_60%)]"></div>
+    <div class="absolute -right-10 top-1/2 -z-10 hidden w-[44%] -translate-y-1/2 rotate-6 grid-cols-4 gap-3 opacity-40 lg:grid">
+      {% for t in top_rated|slice:":8" %}<div class="{% cycle '' 'translate-y-8' '' 'translate-y-8' %}">{% poster t "md" False %}</div>{% endfor %}
+    </div>
+    <div class="relative z-10 max-w-xl">
+      <span class="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-bold text-orange-300">🇹🇷 Türkçe film & dizi topluluğu</span>
+      <h1 class="mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-6xl">
+        Ne izledin?<br><span class="gradient-text">Puanla. Yaz. Listele.</span>
+      </h1>
+      <p class="mt-5 text-lg text-zinc-400">İzlediğin her filmi ve diziyi kaydet, 5 yıldız üzerinden puanla, düşüncelerini paylaş, listelerini oluştur. Arkadaşlarının ne izlediğini gör.</p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="{% url 'signup' %}" class="btn-primary px-6 py-3 text-base">Ücretsiz katıl →</a>
+        <a href="{% url 'films' %}" class="btn-ghost px-6 py-3 text-base">Göz at</a>
+      </div>
+      <div class="mt-10 flex gap-8 text-sm">
+        <div><p class="text-2xl font-extrabold text-white">{{ counts.titles|intcomma }}</p><p class="text-zinc-500">yapım</p></div>
+        <div><p class="text-2xl font-extrabold text-white">{{ counts.reviews|intcomma }}</p><p class="text-zinc-500">inceleme</p></div>
+        <div><p class="text-2xl font-extrabold text-white">{{ counts.users|intcomma }}</p><p class="text-zinc-500">sinefil</p></div>
+      </div>
+    </div>
+  </section>
+{% endif %}
+
+{# ---------- Gündem ---------- #}
+{% if trending %}
+<section class="mb-12">
+  <div class="mb-4 flex items-center justify-between">
+    <h2 class="section-title">🔥 Gündemde</h2>
+    <a href="{% url 'browse' %}" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
+  </div>
+  {% include "partials/title_row.html" with items=trending rank=True %}
+</section>
+{% endif %}
+
+<div class="grid gap-10 lg:grid-cols-[1fr_340px]">
+  <div class="min-w-0 space-y-12">
+
+    {% if feed %}
+    <section>
+      <h2 class="section-title mb-4">👀 Takip ettiklerin ne izliyor?</h2>
+      <div class="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+        {% for r in feed %}
+          <a href="{{ r.get_absolute_url }}" class="w-28 shrink-0 sm:w-32">
+            <div class="pointer-events-none">{% poster r.title "md" False %}</div>
+            <div class="mt-2 flex items-center gap-1.5">
+              {% avatar r.user "h-5 w-5 text-[10px]" %}
+              <span class="truncate text-xs font-semibold text-zinc-400">{{ r.user.profile.name }}</span>
+            </div>
+            <p class="stars text-xs">{{ r.rating|stars }}{% if r.text %} <span class="text-zinc-500">✎</span>{% endif %}</p>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section>
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="section-title">💬 Popüler incelemeler</h2>
+      </div>
+      <div class="space-y-3">
+        {% for r in popular_reviews %}
+          {% include "partials/review_card.html" with r=r show_poster=True %}
+        {% empty %}
+          <p class="text-zinc-500">Henüz inceleme yok. İlk yazan sen ol!</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section>
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="section-title">⭐ Tüm zamanların en iyileri</h2>
+        <a href="{% url 'browse' %}?sirala=puan" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
+      </div>
+      {% include "partials/title_row.html" with items=top_rated %}
+    </section>
+  </div>
+
+  <aside class="space-y-10">
+    <section>
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="section-title">📋 Öne çıkan listeler</h2>
+        <a href="{% url 'lists' %}" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
+      </div>
+      <div class="space-y-3">
+        {% for l in featured_lists %}{% include "partials/list_card.html" with l=l %}{% endfor %}
+      </div>
+    </section>
+
+    <section class="card p-5">
+      <h2 class="section-title mb-4 text-base">📺 En sevilen diziler</h2>
+      <ol class="space-y-3">
+        {% for t in top_series %}
+          <li>
+            <a href="{{ t.get_absolute_url }}" class="group flex items-center gap-3">
+              <span class="w-5 text-lg font-black text-zinc-600 group-hover:text-orange-400">{{ forloop.counter }}</span>
+              <div class="w-10 shrink-0">{% poster t "sm" False %}</div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold text-zinc-200 group-hover:text-white">{{ t.name }}</p>
+                <p class="text-xs text-zinc-500">{{ t.year_label }}</p>
+              </div>
+              <span class="text-sm font-bold text-amber-300">★ {{ t.avg_rating|avg5 }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </aside>
+</div>
+{% endblock %}

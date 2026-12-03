@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load perde %}
+{% block title %}{% if lst %}Listeyi düzenle{% else %}Yeni liste{% endif %} — Perde{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl">
+  <h1 class="text-3xl font-extrabold text-white">{% if lst %}✎ Listeyi düzenle{% else %}＋ Yeni liste{% endif %}</h1>
+  <form method="post" id="list-form" class="card mt-6 space-y-4 p-6">
+    {% csrf_token %}
+    {% if add %}<input type="hidden" name="add" value="{{ add }}">{% endif %}
+    <label class="block text-sm font-semibold text-zinc-300">Liste adı {{ form.name }}{{ form.name.errors }}</label>
+    <label class="block text-sm font-semibold text-zinc-300">Açıklama {{ form.description }}</label>
+    <label class="flex items-center gap-2 text-sm text-zinc-300">{{ form.ranked }} Sıralı liste (1, 2, 3… diye numarala)</label>
+
+    {% if lst %}
+      <div class="border-t border-white/5 pt-5">
+        <p class="mb-3 text-sm font-bold text-white">Yapımlar <span class="font-normal text-zinc-500">— sürükleyerek veya oklarla sırala</span></p>
+        <ul class="space-y-2" x-data="{ move(el, dir){ const s = dir < 0 ? el.previousElementSibling : el.nextElementSibling; if(!s) return; dir < 0 ? el.parentNode.insertBefore(el, s) : el.parentNode.insertBefore(s, el); } }">
+          {% for item in items %}
+            <li class="flex items-center gap-3 rounded-xl bg-white/5 p-2" draggable="true"
+                @dragstart="window._drag=$el" @dragover.prevent @drop.prevent="if(window._drag && window._drag!==$el){ $el.parentNode.insertBefore(window._drag, $el) }">
+              <span class="cursor-grab px-1 text-zinc-600">⋮⋮</span>
+              <input type="hidden" name="order" value="{{ item.pk }}">
+              <div class="w-10 shrink-0">{% poster item.title "sm" False %}</div>
+              <span class="flex-1 truncate text-sm font-semibold text-zinc-200">{{ item.title.name }} <span class="text-zinc-500">{{ item.title.year }}</span></span>
+              <button type="button" @click="move($el.closest('li'), -1)" class="px-2 text-zinc-500 hover:text-white">↑</button>
+              <button type="button" @click="move($el.closest('li'), 1)" class="px-2 text-zinc-500 hover:text-white">↓</button>
+              <button type="submit" form="rm-{{ item.pk }}" class="px-2 text-zinc-500 hover:text-pink-400" title="Çıkar">✕</button>
+            </li>
+          {% empty %}
+            <li class="rounded-xl border border-dashed border-white/10 p-4 text-center text-sm text-zinc-500">Liste boş. Aşağıdan yapım ara ve ekle.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="flex justify-between gap-2 pt-2">
+      {% if lst %}<button type="submit" form="delete-form" class="btn-ghost text-pink-300">Listeyi sil</button>{% else %}<span></span>{% endif %}
+      <div class="flex gap-2">
+        <a href="{% if lst %}{{ lst.get_absolute_url }}{% else %}{% url 'lists' %}{% endif %}" class="btn-ghost">Vazgeç</a>
+        <button class="btn-primary">Kaydet</button>
+      </div>
+    </div>
+  </form>
+
+  {% if lst %}
+    {% for item in items %}
+      <form id="rm-{{ item.pk }}" method="post" action="{% url 'list_add' lst.pk %}" class="hidden">{% csrf_token %}<input type="hidden" name="title" value="{{ item.title.slug }}"><input type="hidden" name="next" value="edit"></form>
+    {% endfor %}
+    <form id="delete-form" method="post" action="{% url 'list_delete' lst.pk %}" onsubmit="return confirm('Liste kalıcı olarak silinsin mi?')" class="hidden">{% csrf_token %}</form>
+
+    <div class="card mt-6 p-6" x-data="{q:''}">
+      <p class="mb-3 text-sm font-bold text-white">＋ Yapım ekle</p>
+      <input type="search" name="q" placeholder="Film veya dizi ara…" class="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus:outline-none"
+             hx-get="{% url 'search' %}" hx-trigger="input changed delay:250ms" hx-target="#add-results" hx-vals='{"liste": "{{ lst.pk }}"}'>
+      <div id="add-results" class="mt-3"></div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

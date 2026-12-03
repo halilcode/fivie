@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Listeler — Perde{% endblock %}
+{% block content %}
+<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-3xl font-extrabold tracking-tight text-white">📋 Listeler</h1>
+    <p class="mt-1 text-sm text-zinc-500">Topluluğun hazırladığı öneri listeleri, sıralamalar ve kişisel koleksiyonlar.</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <div class="flex rounded-full bg-white/5 p-1 text-xs font-bold">
+      <a href="?sirala=populer" class="rounded-full px-3 py-1.5 {% if sort != 'yeni' %}bg-white/10 text-white{% else %}text-zinc-500{% endif %}">Popüler</a>
+      <a href="?sirala=yeni" class="rounded-full px-3 py-1.5 {% if sort == 'yeni' %}bg-white/10 text-white{% else %}text-zinc-500{% endif %}">Yeni</a>
+    </div>
+    <a href="{% url 'list_create' %}" class="btn-primary">＋ Liste oluştur</a>
+  </div>
+</div>
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {% for l in page %}{% include "partials/list_card.html" with l=l %}{% empty %}<p class="text-zinc-500">Henüz liste yok.</p>{% endfor %}
+</div>
+{% include "partials/pagination.html" %}
+{% endblock %}

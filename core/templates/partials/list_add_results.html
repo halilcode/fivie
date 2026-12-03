@@ -1,0 +1,13 @@
+{% load perde %}
+<div class="space-y-1">
+  {% for t in titles %}
+    <form method="post" action="{% url 'list_add' list_pk %}" class="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-white/5">
+      {% csrf_token %}<input type="hidden" name="title" value="{{ t.slug }}"><input type="hidden" name="next" value="edit">
+      <div class="w-9 shrink-0">{% poster t "sm" False %}</div>
+      <span class="flex-1 truncate text-sm font-semibold text-zinc-200">{{ t.name }} <span class="text-zinc-500">{{ t.year_label }}</span></span>
+      <button class="rounded-full bg-orange-500/15 px-3 py-1 text-xs font-bold text-orange-300 hover:bg-orange-500/25">{% if t.pk in in_list %}Çıkar{% else %}＋ Ekle{% endif %}</button>
+    </form>
+  {% empty %}
+    {% if q %}<p class="text-sm text-zinc-500">Sonuç yok.</p>{% endif %}
+  {% endfor %}
+</div>

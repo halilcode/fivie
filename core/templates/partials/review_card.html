@@ -1,0 +1,38 @@
+{% load perde humanize %}
+<article class="card rise flex gap-4 p-4 sm:p-5">
+  {% if show_poster %}<div class="w-16 shrink-0 sm:w-20">{% poster r.title "sm" %}</div>{% endif %}
+  <div class="min-w-0 flex-1">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <a href="{% url 'profile' r.user.username %}" class="flex items-center gap-2 font-bold text-white hover:text-orange-300">
+        {% avatar r.user "h-7 w-7 text-xs" %} {{ r.user.profile.name }}
+      </a>
+      {% if r.rating %}<span class="stars text-sm">{{ r.rating|stars }}</span>{% endif %}
+      {% if r.rewatch %}<span class="rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-sky-300">↻ tekrar</span>{% endif %}
+      <a href="{{ r.get_absolute_url }}" class="ml-auto text-xs text-zinc-500 hover:text-zinc-300">{{ r.created_at|naturaltime }}</a>
+    </div>
+    {% if show_poster %}
+      <a href="{{ r.title.get_absolute_url }}" class="mt-1 block font-extrabold text-white hover:text-orange-300">{{ r.title.name }} <span class="font-medium text-zinc-500">{{ r.title.year }}</span></a>
+    {% endif %}
+    {% if r.text %}
+      <div class="relative mt-2" x-data="{show: {% if r.spoiler and r.user != user %}false{% else %}true{% endif %}}">
+        {% if r.spoiler %}
+          <span class="mb-1 inline-flex items-center gap-1 rounded-full bg-pink-500/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink-300">⚠ Spoiler</span>
+        {% endif %}
+        <p class="prose-review text-[15px] text-zinc-300 transition {% if not full %}line-clamp-5{% endif %}" :class="show ? '' : 'spoiler-blur'">{{ r.text }}</p>
+        <button x-show="!show" @click="show=true" class="absolute inset-0 top-6 flex items-center justify-center">
+          <span class="rounded-full border border-pink-400/40 bg-black/70 px-4 py-2 text-xs font-bold text-pink-200 backdrop-blur hover:bg-black/90">Spoiler içeriyor — yine de göster</span>
+        </button>
+      </div>
+    {% elif not show_poster %}
+      <p class="mt-1 text-sm text-zinc-500">{{ r.watched_on|date:"j F Y" }} tarihinde izledi.</p>
+    {% endif %}
+    <div class="mt-3 flex items-center gap-2 text-zinc-500">
+      {% url 'like_review' r.pk as like_url %}
+      {% include "partials/like_button.html" with url=like_url liked=r.liked count=r.like_count pop=False big=False %}
+      <a href="{{ r.get_absolute_url }}#yorumlar" class="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold hover:text-zinc-200">
+        <svg viewBox="0 0 24 24" class="h-4 w-4 fill-none stroke-current" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+        {{ r.comment_count }}
+      </a>
+    </div>
+  </div>
+</article>

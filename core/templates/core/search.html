@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load perde %}
+{% block title %}“{{ q }}” araması — Perde{% endblock %}
+{% block content %}
+<h1 class="text-3xl font-extrabold text-white">{% if q %}“{{ q }}” için sonuçlar{% else %}Ara{% endif %}</h1>
+<form class="mt-4 max-w-lg" method="get"><input name="q" value="{{ q }}" placeholder="Film, dizi, oyuncu, yönetmen, kullanıcı…" class="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-white focus:border-orange-500/50 focus:outline-none" autofocus></form>
+{% if q %}
+  {% if titles %}
+    <h2 class="section-title mb-4 mt-10">Yapımlar</h2>
+    <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+      {% for t in titles %}<div>{% poster t %}<p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ t.name }}</p><p class="text-xs text-zinc-500">{{ t.year_label }}</p></div>{% endfor %}
+    </div>
+  {% endif %}
+  {% if users %}
+    <h2 class="section-title mb-4 mt-10">Kişiler</h2>
+    <div class="flex flex-wrap gap-3">
+      {% for u in users %}<a href="{% url 'profile' u.username %}" class="card flex items-center gap-3 px-4 py-3 hover:bg-white/5">{% avatar u %}<div><p class="font-bold text-white">{{ u.profile.name }}</p><p class="text-xs text-zinc-500">@{{ u.username }}</p></div></a>{% endfor %}
+    </div>
+  {% endif %}
+  {% if lists %}
+    <h2 class="section-title mb-4 mt-10">Listeler</h2>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for l in lists %}{% include "partials/list_card.html" with l=l %}{% endfor %}</div>
+  {% endif %}
+  {% if not titles and not users and not lists %}
+    <div class="py-20 text-center"><p class="text-5xl">🫥</p><p class="mt-3 text-lg font-bold text-white">Hiçbir şey bulamadık</p><p class="text-zinc-500">Farklı bir kelime dene.</p></div>
+  {% endif %}
+{% endif %}
+{% endblock %}

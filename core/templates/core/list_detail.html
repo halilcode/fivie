@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load perde humanize %}
+{% block title %}{{ lst.name }} — Perde{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl">
+  <a href="{% url 'profile' lst.user.username %}" class="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white">
+    {% avatar lst.user "h-7 w-7 text-xs" %} <span class="font-semibold">{{ lst.user.profile.name }}</span><span class="text-zinc-600">· {{ lst.updated_at|naturaltime }} güncellendi</span>
+  </a>
+  <h1 class="mt-4 text-4xl font-extrabold tracking-tight text-white">{{ lst.name }}</h1>
+  {% if lst.description %}<p class="prose-review mt-3 max-w-2xl text-lg text-zinc-400">{{ lst.description }}</p>{% endif %}
+
+  <div class="mt-6 flex flex-wrap items-center gap-3">
+    {% url 'like_list' lst.pk as like_url %}
+    {% include "partials/like_button.html" with url=like_url liked=lst.liked count=lst.like_count big=True %}
+    <span class="text-sm text-zinc-500">{{ rows|length }} yapım{% if lst.ranked %} · sıralı{% endif %}</span>
+    {% if user == lst.user %}<a href="{% url 'list_edit' lst.pk %}" class="btn-ghost ml-auto">✎ Düzenle</a>{% endif %}
+  </div>
+
+  {% if user.is_authenticated and rows %}
+    <div class="card mt-6 flex items-center gap-4 p-4">
+      <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-gradient-to-r from-orange-500 to-pink-500" style="width:{{ watched_pct }}%"></div></div>
+      <p class="text-sm font-bold text-white">{{ watched_count }}/{{ rows|length }} izledin <span class="text-zinc-500">(%{{ watched_pct }})</span></p>
+    </div>
+  {% endif %}
+
+  {% if lst.ranked %}
+    <ol class="mt-8 space-y-3">
+      {% for row in rows %}
+        <li class="card flex items-center gap-4 p-3 sm:gap-5">
+          <span class="w-10 text-center text-3xl font-black italic text-zinc-600">{{ forloop.counter }}</span>
+          <div class="w-16 shrink-0 sm:w-20 {% if row.title.pk in watched_ids %}ring-2 ring-emerald-500/60 rounded-xl{% endif %}">{% poster row.title "sm" %}</div>
+          <div class="min-w-0 flex-1">
+            <a href="{{ row.title.get_absolute_url }}" class="text-lg font-extrabold text-white hover:text-orange-300">{{ row.title.name }}</a>
+            <p class="text-sm text-zinc-500">{{ row.title.get_kind_display }} · {{ row.title.year_label }}{% if row.title.director %} · {{ row.title.director }}{% endif %}</p>
+            {% if row.item.note %}<p class="mt-1 text-sm italic text-zinc-400">“{{ row.item.note }}”</p>{% endif %}
+          </div>
+          {% if row.title.avg_rating %}<span class="hidden text-lg font-bold text-amber-300 sm:block">★ {{ row.title.avg_rating|avg5 }}</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <div class="mt-8 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+      {% for row in rows %}
+        <div class="relative">
+          {% poster row.title %}
+          {% if row.title.pk in watched_ids %}<span class="absolute left-2 top-2 rounded-full bg-emerald-500 px-1.5 text-xs font-bold text-white" title="İzledin">✓</span>{% endif %}
+          <p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ row.title.name }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% if not rows %}<p class="mt-10 text-center text-zinc-500">Bu liste henüz boş.</p>{% endif %}
+</div>
+{% endblock %}

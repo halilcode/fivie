@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% load perde humanize %}
+{% block title %}{{ title.name }} ({{ title.year_label }}) — Perde{% endblock %}
+{% block content %}
+
+<div class="pointer-events-none absolute inset-x-0 top-16 -z-10 h-[420px] opacity-60"
+     style="background:radial-gradient(60% 80% at 30% 0%,hsl({{ title.hue }},80%,40%,.45),transparent 70%)"></div>
+
+<div x-data="{review:false}" @open-review.window="review=true" @keydown.escape.window="review=false">
+<div class="grid gap-8 md:grid-cols-[220px_1fr] lg:grid-cols-[240px_1fr_300px]">
+
+  {# ---------- Afiş ---------- #}
+  <div class="mx-auto w-48 md:w-full">
+    <div class="shadow-[0_30px_60px_-20px_rgba(0,0,0,.9)]">{% poster title "lg" False %}</div>
+    <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+      <div class="rounded-xl bg-white/5 py-2"><p class="font-extrabold text-emerald-300">{{ watch_count }}</p><p class="text-zinc-500">izledi</p></div>
+      <div class="rounded-xl bg-white/5 py-2"><p class="font-extrabold text-pink-300">{{ fav_count }}</p><p class="text-zinc-500">favori</p></div>
+      <div class="rounded-xl bg-white/5 py-2"><p class="font-extrabold text-sky-300">{{ watchlist_count }}</p><p class="text-zinc-500">bekliyor</p></div>
+    </div>
+  </div>
+
+  {# ---------- Bilgiler ---------- #}
+  <div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+      <span class="rounded-full bg-white/10 px-2.5 py-1 uppercase tracking-wider text-zinc-300">{{ title.get_kind_display }}</span>
+      {% for g in title.genres.all %}<a href="{% url 'browse' %}?tur={{ g.slug }}" class="rounded-full border border-white/10 px-2.5 py-1 text-zinc-400 hover:border-orange-500/40 hover:text-orange-300">{{ g.name }}</a>{% endfor %}
+    </div>
+    <h1 class="mt-3 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">{{ title.name }}</h1>
+    <p class="mt-2 text-zinc-400">
+      <span class="font-semibold text-zinc-200">{{ title.year_label }}</span>
+      {% if title.original_name %} · <span class="italic">{{ title.original_name }}</span>{% endif %}
+      {% if title.director %} · {% if title.is_series %}Yaratıcı{% else %}Yönetmen{% endif %} <span class="font-semibold text-zinc-200">{{ title.director }}</span>{% endif %}
+    </p>
+    <p class="mt-1 text-sm text-zinc-500">
+      {% if title.runtime %}{{ title.runtime }} dk{% endif %}{% if title.seasons %}{{ title.seasons }} sezon{% endif %}{% if title.country %} · {{ title.country }}{% endif %}
+    </p>
+
+    {% if title.overview %}<p class="mt-6 max-w-2xl text-[17px] leading-relaxed text-zinc-300">{{ title.overview }}</p>{% endif %}
+
+    {% if title.cast_list %}
+      <div class="mt-6">
+        <p class="text-xs font-bold uppercase tracking-[.2em] text-zinc-500">Oyuncular</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          {% for c in title.cast_list %}<a href="{% url 'search' %}?q={{ c|urlencode }}" class="rounded-full bg-white/5 px-3 py-1 text-sm text-zinc-300 hover:bg-white/10">{{ c }}</a>{% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {# --- Puan dağılımı --- #}
+    <div class="card mt-8 flex items-end gap-6 p-5">
+      <div class="shrink-0">
+        <p class="text-xs font-bold uppercase tracking-[.2em] text-zinc-500">Ortalama</p>
+        {% if title.avg_rating %}
+          <p class="mt-1 text-5xl font-black text-white">{{ title.avg_rating|avg5 }}<span class="text-xl text-zinc-500">/5</span></p>
+          <p class="stars mt-1 text-lg">{{ title.avg_rating|floatformat:0|stars }}</p>
+          <p class="text-xs text-zinc-500">{{ title.rating_count }} puan</p>
+        {% else %}
+          <p class="mt-1 text-lg font-bold text-zinc-400">Henüz puan yok</p>
+          <p class="text-xs text-zinc-500">İlk puanı sen ver!</p>
+        {% endif %}
+      </div>
+      <div class="flex h-24 flex-1 items-end gap-1" title="Puan dağılımı">
+        {% for b in histogram %}
+          <div class="group relative flex h-full flex-1 flex-col justify-end">
+            <div class="rounded-t-md bg-gradient-to-t from-orange-600/70 to-pink-500/80 transition group-hover:from-orange-400 group-hover:to-pink-400" style="height:max({{ b.pct }}%,3px)"></div>
+            <span class="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/80 px-1.5 py-0.5 text-[10px] text-white opacity-0 group-hover:opacity-100">{{ b.v|stars }} · {{ b.c }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {# ---------- Aksiyonlar ---------- #}
+  <div class="md:col-span-2 lg:col-span-1">
+    <div class="lg:sticky lg:top-24">
+      {% include "partials/title_actions.html" %}
+    </div>
+  </div>
+</div>
+
+{# ---------- İncelemeler ---------- #}
+<div class="mt-14 grid gap-10 lg:grid-cols-[1fr_300px]">
+  <div class="min-w-0 space-y-10" x-data="{tab:'populer'}">
+    {% if friends_reviews %}
+      <section>
+        <h2 class="section-title mb-4">👀 Takip ettiklerinden</h2>
+        <div class="space-y-3">{% for r in friends_reviews %}{% include "partials/review_card.html" with r=r %}{% endfor %}</div>
+      </section>
+    {% endif %}
+
+    <section>
+      <div class="mb-4 flex items-center gap-4">
+        <h2 class="section-title">💬 İncelemeler</h2>
+        <div class="ml-auto flex rounded-full bg-white/5 p-1 text-xs font-bold">
+          <button @click="tab='populer'" :class="tab==='populer' ? 'bg-white/10 text-white' : 'text-zinc-500'" class="rounded-full px-3 py-1.5">Popüler</button>
+          <button @click="tab='yeni'" :class="tab==='yeni' ? 'bg-white/10 text-white' : 'text-zinc-500'" class="rounded-full px-3 py-1.5">En yeni</button>
+        </div>
+      </div>
+      <div x-show="tab==='populer'" class="space-y-3">
+        {% for r in popular_reviews %}{% include "partials/review_card.html" with r=r %}{% empty %}
+          <div class="card p-8 text-center"><p class="text-3xl">✍️</p><p class="mt-2 font-bold text-white">Henüz inceleme yok</p><p class="text-sm text-zinc-500">İlk düşünceleri sen paylaş.</p></div>
+        {% endfor %}
+      </div>
+      <div x-show="tab==='yeni'" x-cloak class="space-y-3">
+        {% for r in recent_reviews %}{% include "partials/review_card.html" with r=r %}{% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <aside class="space-y-10">
+    {% if in_lists %}
+      <section>
+        <h2 class="section-title mb-4 text-base">📋 Bu yapımın geçtiği listeler</h2>
+        <div class="space-y-3">{% for l in in_lists %}{% include "partials/list_card.html" with l=l %}{% endfor %}</div>
+      </section>
+    {% endif %}
+    {% if similar %}
+      <section>
+        <h2 class="section-title mb-4 text-base">✨ Benzerleri</h2>
+        <div class="grid grid-cols-3 gap-2">{% for t in similar|slice:":6" %}{% poster t %}{% endfor %}</div>
+      </section>
+    {% endif %}
+  </aside>
+</div>
+
+{# ---------- İnceleme / günlük penceresi ---------- #}
+{% if user.is_authenticated %}
+<div x-show="review" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" x-transition.opacity>
+  <div @click.outside="review=false" x-show="review" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-y-8 opacity-0"
+       class="w-full max-w-lg rounded-t-3xl border border-white/10 bg-[#15151c] p-6 shadow-2xl sm:rounded-3xl">
+    <div class="flex items-start gap-4">
+      <div class="w-16 shrink-0">{% poster title "sm" False %}</div>
+      <div class="flex-1">
+        <p class="text-xs font-bold uppercase tracking-[.2em] text-zinc-500">Günlüğe ekle</p>
+        <h3 class="text-xl font-extrabold text-white">{{ title.name }} <span class="text-zinc-500">{{ title.year }}</span></h3>
+      </div>
+      <button @click="review=false" class="text-2xl leading-none text-zinc-500 hover:text-white">×</button>
+    </div>
+    <form method="post" action="{% url 'review_create' title.slug %}" class="mt-5 space-y-4">
+      {% csrf_token %}
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="text-sm text-zinc-400">İzleme tarihi
+          <span class="mt-1 block w-44">{{ review_form.watched_on }}</span>
+        </label>
+        <div class="text-right">
+          <p class="mb-1 text-sm text-zinc-400">Puanın</p>
+          {% include "partials/star_input.html" with name="rating" value=state.rating autosubmit=False size="h-8 w-8" listen=True %}
+        </div>
+      </div>
+      {{ review_form.text }}
+      <div class="flex flex-wrap gap-5 text-sm">
+        <label class="flex cursor-pointer items-center gap-2 text-zinc-300">{{ review_form.spoiler }} <span>⚠ Spoiler içeriyor</span></label>
+        <label class="flex cursor-pointer items-center gap-2 text-zinc-300">{{ review_form.rewatch }} <span>↻ Tekrar izledim</span></label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" @click="review=false" class="btn-ghost">Vazgeç</button>
+        <button class="btn-primary">Kaydet</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+</div>
+{% endblock %}

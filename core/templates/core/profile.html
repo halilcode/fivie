@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load perde humanize %}
+{% block title %}{{ person.profile.name }} (@{{ person.username }}) — Perde{% endblock %}
+{% block content %}
+<section class="relative overflow-hidden rounded-[2rem] border border-white/10 p-6 sm:p-8">
+  <div class="absolute inset-0 -z-10" style="background:radial-gradient(70% 120% at 0% 0%,hsl({{ person.profile.hue }},80%,45%,.30),transparent 60%),radial-gradient(60% 100% at 100% 100%,rgba(236,72,153,.15),transparent 60%)"></div>
+  <div class="flex flex-wrap items-center gap-5">
+    {% avatar person "h-20 w-20 text-3xl sm:h-24 sm:w-24" %}
+    <div class="min-w-0 flex-1">
+      <h1 class="text-3xl font-extrabold tracking-tight text-white">{{ person.profile.name }}</h1>
+      <p class="text-sm text-zinc-400">@{{ person.username }}{% if person.profile.location %} · 📍 {{ person.profile.location }}{% endif %} · Üyelik: {{ person.date_joined|date:"F Y" }}</p>
+      {% if person.profile.bio %}<p class="mt-2 max-w-xl text-zinc-300">{{ person.profile.bio }}</p>{% endif %}
+    </div>
+    {% if is_me %}
+      <a href="{% url 'settings' %}" class="btn-ghost">Profili düzenle</a>
+    {% elif user.is_authenticated %}
+      <form method="post" action="{% url 'toggle_follow' person.username %}">{% csrf_token %}
+        {% if is_following %}<button class="btn-ghost">✓ Takip ediliyor</button>{% else %}<button class="btn-primary">＋ Takip et</button>{% endif %}
+      </form>
+    {% endif %}
+  </div>
+  <div class="mt-6 grid grid-cols-5 gap-2 text-center">
+    <div><p class="text-2xl font-extrabold text-white">{{ stats.watched }}</p><p class="text-xs text-zinc-500">izlenen</p></div>
+    <div><p class="text-2xl font-extrabold text-white">{{ stats.this_year }}</p><p class="text-xs text-zinc-500">bu yıl</p></div>
+    <div><p class="text-2xl font-extrabold text-white">{{ stats.lists }}</p><p class="text-xs text-zinc-500">liste</p></div>
+    <div><p class="text-2xl font-extrabold text-white">{{ stats.followers }}</p><p class="text-xs text-zinc-500">takipçi</p></div>
+    <div><p class="text-2xl font-extrabold text-white">{{ stats.following }}</p><p class="text-xs text-zinc-500">takip</p></div>
+  </div>
+</section>
+
+<nav class="no-scrollbar -mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-white/5 px-4 text-sm font-bold">
+  {% for key, label in tabs.items %}
+    <a href="{% if key %}{% url 'profile_tab' person.username key %}{% else %}{% url 'profile' person.username %}{% endif %}"
+       class="shrink-0 border-b-2 px-4 py-3 {% if tab == key %}border-orange-500 text-white{% else %}border-transparent text-zinc-500 hover:text-zinc-300{% endif %}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<div class="mt-8">
+{% if tab == "" %}
+  <div class="grid gap-10 lg:grid-cols-[1fr_320px]">
+    <div class="min-w-0 space-y-10">
+      <section>
+        <h2 class="section-title mb-4">❤️ Favorileri</h2>
+        {% if favorites %}
+          <div class="grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6">{% for t in favorites %}{% poster t %}{% endfor %}</div>
+        {% else %}
+          <p class="text-sm text-zinc-500">{% if is_me %}Yapım sayfalarındaki ♥ ile favorilerini ekle.{% else %}Henüz favori yok.{% endif %}</p>
+        {% endif %}
+      </section>
+      <section>
+        <h2 class="section-title mb-4">🕒 Son izledikleri</h2>
+        <div class="grid grid-cols-4 gap-3 sm:grid-cols-6 md:grid-cols-8">
+          {% for r in recent %}
+            <a href="{{ r.get_absolute_url }}"><div class="pointer-events-none">{% poster r.title "sm" False %}</div><p class="stars mt-1 text-center text-xs">{{ r.rating|stars }}</p></a>
+          {% empty %}<p class="col-span-full text-sm text-zinc-500">Henüz kayıt yok.</p>{% endfor %}
+        </div>
+      </section>
+      {% if recent_reviews %}
+        <section>
+          <h2 class="section-title mb-4">💬 Son incelemeleri</h2>
+          <div class="space-y-3">{% for r in recent_reviews %}{% include "partials/review_card.html" with r=r show_poster=True %}{% endfor %}</div>
+        </section>
+      {% endif %}
+    </div>
+    <aside>
+      <section class="card p-5">
+        <h2 class="section-title mb-4 text-base">📊 Puan dağılımı</h2>
+        <div class="flex h-28 items-end gap-1">
+          {% for b in rating_spread %}
+            <div class="group relative flex h-full flex-1 flex-col justify-end">
+              <div class="rounded-t-md bg-gradient-to-t from-orange-600/70 to-pink-500/80" style="height:max({{ b.pct }}%,3px)"></div>
+              <span class="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/80 px-1.5 py-0.5 text-[10px] text-white opacity-0 group-hover:opacity-100">{{ b.v|stars }} · {{ b.c }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="mt-2 flex justify-between text-xs text-amber-300"><span>½</span><span>★★★★★</span></div>
+      </section>
+    </aside>
+  </div>
+
+{% elif tab == "gunluk" %}
+  <div class="card divide-y divide-white/5">
+    {% regroup page by watched_on|date:"F Y" as months %}
+    {% for m in months %}
+      <div class="p-4">
+        <p class="mb-3 text-xs font-bold uppercase tracking-[.2em] text-orange-300">{{ m.grouper|default:"Tarihsiz" }}</p>
+        <ul class="space-y-2">
+          {% for r in m.list %}
+            <li class="flex items-center gap-4">
+              <span class="w-8 text-center text-xl font-black text-zinc-600">{{ r.watched_on|date:"j" }}</span>
+              <div class="w-9 shrink-0">{% poster r.title "sm" %}</div>
+              <a href="{{ r.title.get_absolute_url }}" class="min-w-0 flex-1 truncate font-bold text-zinc-200 hover:text-white">{{ r.title.name }} <span class="font-normal text-zinc-500">{{ r.title.year }}</span></a>
+              {% if r.rewatch %}<span class="text-sky-300" title="Tekrar izleme">↻</span>{% endif %}
+              <span class="stars w-24 text-right text-sm">{{ r.rating|stars }}</span>
+              <a href="{{ r.get_absolute_url }}" class="w-6 text-center {% if r.text %}text-zinc-300 hover:text-orange-300{% else %}text-zinc-700{% endif %}" title="İnceleme">✎</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% empty %}
+      <p class="p-8 text-center text-zinc-500">Günlük boş.</p>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+
+{% elif tab == "incelemeler" %}
+  <div class="mx-auto max-w-3xl space-y-3">
+    {% for r in page %}{% include "partials/review_card.html" with r=r show_poster=True %}{% empty %}<p class="text-center text-zinc-500">Henüz inceleme yok.</p>{% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+
+{% elif tab == "izlediklerim" %}
+  <div class="grid grid-cols-4 gap-3 sm:grid-cols-6 md:grid-cols-8">
+    {% for s in page %}<div>{% poster s.title "sm" %}<p class="stars mt-1 text-center text-xs">{{ s.rating|stars }}</p></div>{% empty %}<p class="col-span-full text-center text-zinc-500">Henüz izlenen yok.</p>{% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+
+{% elif tab == "izleme-listesi" %}
+  <p class="mb-4 text-sm text-zinc-500">{{ page.paginator.count }} yapım izlenmeyi bekliyor ⏳</p>
+  <div class="grid grid-cols-3 gap-3 sm:grid-cols-5 md:grid-cols-6">
+    {% for w in page %}<div>{% poster w.title %}<p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-300">{{ w.title.name }}</p></div>{% empty %}<p class="col-span-full text-center text-zinc-500">İzleme listesi boş.</p>{% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+
+{% elif tab == "listeler" %}
+  {% if is_me %}<div class="mb-4 text-right"><a href="{% url 'list_create' %}" class="btn-primary">＋ Liste oluştur</a></div>{% endif %}
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% for l in page %}{% include "partials/list_card.html" with l=l %}{% empty %}<p class="text-zinc-500">Henüz liste yok.</p>{% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% if page.has_other_pages %}
+<nav class="mt-10 flex items-center justify-center gap-2 text-sm">
+  {% if page.has_previous %}<a class="btn-ghost" href="?{% for k, v in request.GET.items %}{% if k != 'sayfa' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}sayfa={{ page.previous_page_number }}">← Önceki</a>{% endif %}
+  <span class="px-3 text-zinc-500">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn-ghost" href="?{% for k, v in request.GET.items %}{% if k != 'sayfa' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}sayfa={{ page.next_page_number }}">Sonraki →</a>{% endif %}
+</nav>
+{% endif %}
