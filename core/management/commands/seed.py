@@ -12,6 +12,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from core.models import tr_normalize
 from core.models import (
     Comment, Favorite, Follow, Genre, ListItem, ListLike, Review, ReviewLike, Title,
     TitleState, UserList, WatchlistItem,
@@ -195,6 +196,13 @@ class Command(BaseCommand):
 
         titles = {}
         for kind, name, orig, year, end, director, cast, num, country, genres, overview, _q in TITLES:
+            # TMDB adı değiştirmiş olabilir (ör. Taht Oyunları -> Game of Thrones): diğer adlarla da ara
+            t = next((c for c in Title.objects.filter(kind=kind, year__in=[year - 1, year, year + 1])
+                      if tr_normalize(name) in {tr_normalize(n) for n in [c.name, c.original_name, *c.aka.split("|")]}
+                      or (orig and tr_normalize(orig) in {tr_normalize(c.name), tr_normalize(c.original_name)})), None)
+            if t:
+                titles[name] = t
+                continue
             t, _ = Title.objects.get_or_create(
                 kind=kind, name=name, year=year,
                 defaults=dict(

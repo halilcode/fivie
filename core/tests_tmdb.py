@@ -91,6 +91,16 @@ class TMDBTests(TestCase):
         t.refresh_from_db()
         self.assertIsNotNone(t.tmdb_synced_at)
 
+    def test_renamed_title_keeps_old_name_and_filled_fields(self, _):
+        old = Title.objects.create(kind=Title.FILM, name="Dövüşçüler", original_name="Fight Club", year=1999,
+                                   director="D. Fincher", tagline="Eski slogan")
+        with mock.patch.dict(MOVIE_550_DETAIL, {"title": "‎Dövüş Kulübü‎", "tagline": ""}):
+            t = tmdb.import_title(Title.FILM, 550)
+        self.assertEqual(t.pk, old.pk)
+        self.assertEqual(t.name, "Dövüş Kulübü")  # görünmez karakterler temizlendi
+        self.assertEqual(t.tagline, "Eski slogan")  # boş TMDB değeri dolu alanı ezmedi
+        self.assertEqual([x.pk for x in Title.objects.search("dövüşçüler")], [old.pk])
+
     def test_english_overview_fallback(self, _):
         t = tmdb.import_title(Title.SERIES, 1396)
         self.assertEqual(t.overview, "A chemistry teacher…")

@@ -67,6 +67,7 @@ class Title(models.Model):
     kind = models.CharField("tür", max_length=10, choices=KIND_CHOICES, default=FILM)
     name = models.CharField("ad", max_length=200)
     original_name = models.CharField("orijinal ad", max_length=200, blank=True)
+    aka = models.CharField("diğer adlar", max_length=400, blank=True, help_text="Aramada da bulunsun diye; | ile ayrılır")
     slug = models.SlugField(max_length=220, unique=True)
     year = models.PositiveIntegerField("yıl", null=True, blank=True)
     end_year = models.PositiveIntegerField("bitiş yılı", null=True, blank=True)
@@ -106,7 +107,7 @@ class Title(models.Model):
             while Title.objects.filter(slug=slug).exclude(pk=self.pk).exists():
                 slug, i = f"{base}-{i}", i + 1
             self.slug = slug
-        self.search_text = tr_normalize(" ".join([self.name, self.original_name, self.director, self.cast]))
+        self.search_text = tr_normalize(" ".join([self.name, self.original_name, self.aka, self.director, self.cast]))
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
@@ -123,6 +124,11 @@ class Title(models.Model):
         if self.is_series and self.end_year != self.year:
             return f"{self.year}–{self.end_year or ''}"
         return str(self.year)
+
+    def add_aka(self, name):
+        names = [n for n in self.aka.split("|") if n]
+        if name and name not in names:
+            self.aka = "|".join(names + [name])[:400]
 
     @property
     def poster_small(self):

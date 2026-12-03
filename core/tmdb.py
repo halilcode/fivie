@@ -102,10 +102,18 @@ def _img(path, size):
     return f"{IMG}{size}{path}" if path else ""
 
 
+_INVISIBLE = dict.fromkeys(map(ord, "‎‏‪‫‬‭‮⁦⁧⁨⁩﻿"))
+
+
+def clean(text):
+    """TMDB bazen adlara görünmez yön karakterleri ekliyor; temizle."""
+    return (text or "").translate(_INVISIBLE).strip()
+
+
 def parse(kind, d):
     """Liste, arama ya da detay yanıtını Title alanlarına çevirir. Yalnızca yanıtta olan alanları döndürür."""
-    name = d.get("title") or d.get("name") or ""
-    original = d.get("original_title") or d.get("original_name") or ""
+    name = clean(d.get("title") or d.get("name"))
+    original = clean(d.get("original_title") or d.get("original_name"))
     data = {
         "name": name[:200],
         "original_name": original[:200] if original != name else "",
@@ -159,7 +167,7 @@ def find_existing(kind, data):
         return None
     wanted = {tr_normalize(data["name"]), tr_normalize(data.get("original_name"))} - {""}
     for t in Title.objects.filter(kind=kind, tmdb_id__isnull=True, year__in=[year - 1, year, year + 1]):
-        if {tr_normalize(t.name), tr_normalize(t.original_name)} & wanted:
+        if {tr_normalize(n) for n in [t.name, t.original_name, *t.aka.split("|")]} & wanted:
             return t
     return None
 
@@ -170,11 +178,14 @@ def upsert(kind, tmdb_id, data, full=False):
         title = Title(kind=kind)
     title.tmdb_id = tmdb_id
     genre_ids = data.pop("genre_ids", [])
+    if title.pk and data.get("name") and data["name"] != title.name:
+        title.add_aka(title.name)  # eski (ör. Türkçe) ad aramada bulunmaya devam etsin
     for field, value in data.items():
-        if field == "original_name" or value not in ("", None) or full:
-            if field in ("name", "overview", "poster_url") and not value and getattr(title, field):
-                continue  # boş değerle dolu alanı ezme
-            setattr(title, field, value)
+        if value in ("", None) and getattr(title, field) not in ("", None):
+            # Boş TMDB değeri dolu bilgiyi silmesin. İstisna: devam eden dizide bitiş yılı gerçekten boş.
+            if not (full and field == "end_year"):
+                continue
+        setattr(title, field, value)
     if full:
         title.tmdb_synced_at = timezone.now()
     title.save()
