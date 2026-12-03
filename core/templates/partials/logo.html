@@ -1,11 +1,11 @@
-{# fivie logosu: hilal ve içinde play butonu #}
+{# fivie logosu: beyaz hilal, boşluğunda ayın açıldığı yöne bakan play butonu #}
 <svg viewBox="0 0 64 64" class="{{ cls|default:'h-8 w-8' }}" aria-hidden="true">
   <defs>
     <linearGradient id="fv-g{{ uid }}" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fb923c"/><stop offset=".55" stop-color="#f43f5e"/><stop offset="1" stop-color="#db2777"/>
     </linearGradient>
-    <mask id="fv-m{{ uid }}"><rect width="64" height="64" fill="#fff"/><circle cx="39" cy="32" r="21" fill="#000"/></mask>
+    <mask id="fv-m{{ uid }}"><rect width="64" height="64" fill="#fff"/><circle cx="37.2" cy="27.8" r="22.5" fill="#000"/></mask>
   </defs>
-  <circle cx="30" cy="32" r="26" fill="url(#fv-g{{ uid }})" mask="url(#fv-m{{ uid }})"/>
-  <path d="M33.5 22.6v18.8a1.6 1.6 0 0 0 2.4 1.4l15.4-9.4a1.6 1.6 0 0 0 0-2.8l-15.4-9.4a1.6 1.6 0 0 0-2.4 1.4z" fill="url(#fv-g{{ uid }})"/>
+  <circle cx="33" cy="32" r="24" fill="#fff" mask="url(#fv-m{{ uid }})"/>
+  <polygon points="31,20.7 46.4,29 31,37.3" transform="rotate(-45 36 29)" fill="url(#fv-g{{ uid }})" stroke="url(#fv-g{{ uid }})" stroke-width="5" stroke-linejoin="round"/>
 </svg>
