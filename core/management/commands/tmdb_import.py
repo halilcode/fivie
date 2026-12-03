@@ -28,6 +28,9 @@ class Command(BaseCommand):
         parser.add_argument("--sources", nargs="*", choices=sorted(tmdb.SOURCES),
                             default=["popular", "top_rated", "trending", "now"])
         parser.add_argument("--pages", type=int, default=500, help="Liste başına en fazla sayfa (1 sayfa = 20 yapım, TMDB sınırı 500)")
+        parser.add_argument("--by-votes", action="store_true",
+                            help="Oy kademeleriyle derin içe aktarma: en çok oy alandan aza doğru")
+        parser.add_argument("--target", type=int, default=None, help="Katalog bu sayıya ulaşınca dur (ör. 50000)")
         parser.add_argument("--by-year", action="store_true", help="Yıl yıl derin tarama yap")
         parser.add_argument("--min-votes", type=int, default=20, help="Derin taramada en az oy sayısı (düşürdükçe katalog büyür)")
         parser.add_argument("--from-year", type=int, default=1920)
@@ -51,10 +54,13 @@ class Command(BaseCommand):
             self.need_match = Title.objects.filter(tmdb_id__isnull=True).exists()
             if o["only_match"]:
                 return
-            only_details = o["details"] and not o["all"] and not o["by_year"]
-            if not only_details:
+            self.target = o["target"]
+            only_details = o["details"] and not o["all"] and not o["by_year"] and not o["by_votes"]
+            if not only_details and not self.reached():
                 self.import_lists(o["sources"], max(1, min(o["pages"], 500)))
-            if o["by_year"] or o["all"]:
+            if o["by_votes"] and not self.reached():
+                self.import_by_votes()
+            if (o["by_year"] or o["all"]) and not self.reached():
                 self.import_by_year(o["from_year"], o["to_year"] or tmdb.current_year(), o["min_votes"])
             if o["details"] or o["all"]:
                 self.import_details()
@@ -63,6 +69,28 @@ class Command(BaseCommand):
         self.log(self.style.SUCCESS(f"Bitti. Katalogda toplam {Title.objects.count():,} yapım var."))
 
     # ------------------------------------------------------------------
+
+    def reached(self):
+        return bool(self.target) and Title.objects.count() >= self.target
+
+    def import_by_votes(self):
+        self.log(f"Oy kademeleriyle içe aktarma{f' (hedef {self.target:,})' if self.target else ''}…")
+        for lo, hi in tmdb.VOTE_TIERS:
+            label = f"{lo:,}+ oy" if hi is None else f"{lo:,}–{hi:,} oy"
+            for kind in (Title.FILM, Title.SERIES):
+                before = Title.objects.count()
+                for path, params in tmdb.vote_tier_specs(kind, lo, hi):
+                    for items in tmdb.fetch_list(kind, path, params, 500, self.workers):
+                        self.save_page(items)
+                        if self.reached():
+                            break
+                    if self.reached():
+                        break
+                self.log(f"{label} / {Title(kind=kind).get_kind_display().lower()}: "
+                         f"+{Title.objects.count() - before:,} yeni (toplam {Title.objects.count():,})")
+                if self.reached():
+                    self.log(self.style.SUCCESS(f"Hedefe ulaşıldı: {Title.objects.count():,} yapım."))
+                    return
 
     def log(self, msg):
         m, s = divmod(int(time.monotonic() - self.started), 60)
@@ -101,9 +129,13 @@ class Command(BaseCommand):
     def import_lists(self, sources, pages):
         for source in sources:
             for kind, path, params in tmdb.SOURCES[source]:
+                if self.reached():
+                    return
                 before, n = Title.objects.count(), 0
                 for items in tmdb.fetch_list(kind, path, params, pages, self.workers):
                     n += self.save_page(items)
+                    if self.reached():
+                        break
                 self.log(f"{source} / {Title(kind=kind).get_kind_display().lower()}: {n} işlendi, "
                          f"+{Title.objects.count() - before} yeni (toplam {Title.objects.count():,})")
 

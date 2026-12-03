@@ -294,11 +294,15 @@ def fetch_list(kind, path, params, max_pages, workers=8):
         return
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(get, path, page=p, **params) for p in range(2, last + 1)]
-        for fut in as_completed(futures):
-            try:
-                yield _page_items(kind, fut.result())
-            except TMDBNotFound:
-                continue
+        try:
+            for fut in as_completed(futures):
+                try:
+                    yield _page_items(kind, fut.result())
+                except TMDBNotFound:
+                    continue
+        finally:  # tüketici erken durursa (hedefe ulaşıldı) bekleyen istekleri iptal et
+            for f in futures:
+                f.cancel()
 
 
 def year_specs(from_year, to_year, min_votes):
@@ -307,6 +311,40 @@ def year_specs(from_year, to_year, min_votes):
     for y in range(to_year, from_year - 1, -1):
         yield y, Title.FILM, "/discover/movie", {**base, "primary_release_year": y}
         yield y, Title.SERIES, "/discover/tv", {**base, "first_air_date_year": y}
+
+
+# Oy sayısı kademeleri: en çok bilinen/sevilenden daha az bilinene doğru
+VOTE_TIERS = [
+    (10000, None), (5000, 9999), (3000, 4999), (2000, 2999), (1500, 1999), (1000, 1499),
+    (700, 999), (500, 699), (400, 499), (300, 399), (250, 299), (200, 249), (150, 199),
+    (120, 149), (100, 119), (80, 99), (65, 79), (50, 64), (40, 49), (30, 39), (25, 29),
+    (20, 24), (15, 19), (12, 14), (10, 11), (8, 9), (6, 7), (5, 5),
+]
+DATE_FIELD = {Title.FILM: "primary_release_date", Title.SERIES: "first_air_date"}
+
+
+def vote_tier_specs(kind, lo, hi, first_year=1870, last_year=None):
+    """Bir oy kademesi için discover sorguları. TMDB 500 sayfa (10.000 sonuç) sınırını aşanları yıl aralıklarına böler."""
+    last_year = last_year or current_year() + 2
+    path = "/discover/movie" if kind == Title.FILM else "/discover/tv"
+    params = {"sort_by": "vote_count.desc", "include_adult": "false", "vote_count.gte": lo}
+    if hi is not None:
+        params["vote_count.lte"] = hi
+
+    def ranged(a, b):
+        f = DATE_FIELD[kind]
+        return {**params, f"{f}.gte": f"{a}-01-01", f"{f}.lte": f"{b}-12-31"}
+
+    stack = [(first_year, last_year)]
+    while stack:
+        a, b = stack.pop()
+        spec = ranged(a, b) if (a, b) != (first_year, last_year) else params
+        total = get(path, page=1, **spec).get("total_pages", 0)
+        if total > 500 and b > a:
+            mid = (a + b) // 2
+            stack += [(a, mid), (mid + 1, b)]  # yeni yıllar önce işlensin diye sona eklenen önce çıkar
+        elif total:
+            yield path, spec
 
 
 def current_year():

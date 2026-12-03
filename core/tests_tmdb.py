@@ -94,6 +94,30 @@ class TMDBTests(TestCase):
         t.refresh_from_db()
         self.assertEqual(t.director, "David Fincher")
 
+    def test_by_votes_starts_from_most_voted_and_stops_at_target(self, get):
+        target = Title.objects.count() + 1
+        call_command("tmdb_import", "--sources", "--by-votes", "--target", str(target), stdout=StringIO())
+        self.assertEqual(Title.objects.count(), target)  # Dövüş Kulübü eklendi, sonra durdu
+        discover = [c.kwargs for c in get.call_args_list if c.args[0].startswith("/discover/")]
+        self.assertEqual(discover[0]["vote_count.gte"], 10000)  # en çok oy alan kademeden başladı
+        self.assertNotIn("vote_count.lte", discover[0])
+        self.assertTrue(all(d["vote_count.gte"] == 10000 for d in discover))  # alt kademelere inmeden durdu
+
+    def test_vote_tier_splits_queries_over_10000_results(self, get):
+        def big(path, **params):  # tarih aralığı yoksa 600 sayfa, aralık 1950'den genişse 501, değilse 3
+            gte = params.get("primary_release_date.gte")
+            if not gte:
+                return {"total_pages": 600}
+            return {"total_pages": 501 if int(params["primary_release_date.lte"][:4]) - int(gte[:4]) > 60 else 3}
+        get.side_effect = big
+        specs = list(tmdb.vote_tier_specs(Title.FILM, 100, 199, first_year=1900, last_year=2027))
+        self.assertGreater(len(specs), 1)
+        years = [(int(p["primary_release_date.gte"][:4]), int(p["primary_release_date.lte"][:4])) for _, p in specs]
+        self.assertEqual(min(a for a, _ in years), 1900)
+        self.assertEqual(max(b for _, b in years), 2027)
+        self.assertGreater(years[0][0], years[-1][0])  # yeni yıllar önce
+        self.assertTrue(all(p["vote_count.lte"] == 199 for _, p in specs))
+
     def test_title_page_enriches_lite_titles(self, _):
         call_command("tmdb_import", "--sources", "popular", "--pages", "1", stdout=StringIO())
         t = Title.objects.get(tmdb_id=550, kind=Title.FILM)
