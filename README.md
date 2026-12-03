@@ -34,6 +34,28 @@ Ardından http://localhost:8000 adresini aç.
 
 Örnek kullanıcılar (selin, mert, zeynep, kaan, deniz) yalnızca içerik içindir, onlarla giriş yapılamaz. Kendi hesabını `/kayit/` sayfasından aç.
 
+## TMDB: gerçek afişler ve geniş katalog
+
+1. https://www.themoviedb.org adresinde ücretsiz hesap aç → **Ayarlar → API** sayfasından anahtar al.
+2. Proje kökündeki `.env` dosyasına ekle (örnek: `.env.example`):
+   ```
+   TMDB_API_KEY=buraya_anahtar
+   ```
+   v3 "API Key" de, v4 "API Read Access Token" da çalışır.
+3. Toplu içe aktar:
+   ```powershell
+   .venv\Scripts\python manage.py tmdb_import                         # popüler, en iyi, trend, Türk yapımları (10'ar sayfa)
+   .venv\Scripts\python manage.py tmdb_import --pages 100 --details    # çok daha geniş katalog, ayrıntılarla
+   .venv\Scripts\python manage.py tmdb_import --title "Kış Uykusu"     # tek yapım
+   ```
+
+Nasıl çalışır:
+- Toplu içe aktarma liste verisini (ad, yıl, özet, afiş, tür, popülerlik) hızlıca çeker. Yönetmen, oyuncular, süre, sezon gibi ayrıntılar `--details` ile hemen, yoksa yapım sayfası ilk açıldığında otomatik tamamlanır.
+- **Arama TMDB'ye bağlıdır:** sitede olmayan herhangi bir film/dizi aranınca "TMDB'den ekle" altında çıkar; tıklanınca bilgileri ve afişiyle eklenir. Listelere de doğrudan TMDB'den yapım eklenebilir. Böylece tüm TMDB kataloğu erişilebilir.
+- Elle/seed ile eklenmiş yapımlar ad + yıl ile TMDB kaydıyla eşleştirilir, kopya oluşmaz.
+- Türkçe veri (`tr-TR`) önceliklidir; Türkçe özet yoksa İngilizcesi kullanılır.
+- TMDB kullanım koşulları gereği sayfa altında atıf gösterilir.
+
 ## Testler
 
 ```powershell
@@ -53,7 +75,7 @@ core/management/commands/seed.py   Örnek veri
 
 ## Sıradaki adımlar
 
-- TMDB entegrasyonu ile gerçek afişler ve geniş katalog (Türkçe meta veri)
+- Zamanlanmış görevle TMDB verisini düzenli güncelleme (popülerlik, yeni çıkanlar)
 - Bildirimler (beğeni, yorum, takip)
 - Dizilerde sezon ve bölüm bazında takip
 - Tailwind'i CDN yerine derlenmiş CSS ile sunmak, PostgreSQL ve canlıya alma

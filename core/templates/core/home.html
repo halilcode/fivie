@@ -47,6 +47,16 @@
 </section>
 {% endif %}
 
+{% if popular_now %}
+<section class="mb-12">
+  <div class="mb-4 flex items-center justify-between">
+    <h2 class="section-title">🍿 Şu sıralar popüler</h2>
+    <a href="{% url 'browse' %}" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
+  </div>
+  {% include "partials/title_row.html" with items=popular_now %}
+</section>
+{% endif %}
+
 <div class="grid gap-10 lg:grid-cols-[1fr_340px]">
   <div class="min-w-0 space-y-12">
 

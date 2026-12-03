@@ -3,8 +3,16 @@
 {% block title %}{{ title.name }} ({{ title.year_label }}) — Perde{% endblock %}
 {% block content %}
 
-<div class="pointer-events-none absolute inset-x-0 top-16 -z-10 h-[420px] opacity-60"
-     style="background:radial-gradient(60% 80% at 30% 0%,hsl({{ title.hue }},80%,40%,.45),transparent 70%)"></div>
+{% if title.backdrop_url %}
+  <div class="pointer-events-none absolute inset-x-0 top-16 -z-10 h-[560px] overflow-hidden">
+    <img src="{{ title.backdrop_url }}" alt="" class="h-full w-full object-cover object-top opacity-35">
+    <div class="absolute inset-0 bg-gradient-to-b from-[#0b0b10]/40 via-[#0b0b10]/70 to-[#0b0b10]"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0b0b10]/80 via-transparent to-[#0b0b10]/60"></div>
+  </div>
+{% else %}
+  <div class="pointer-events-none absolute inset-x-0 top-16 -z-10 h-[420px] opacity-60"
+       style="background:radial-gradient(60% 80% at 30% 0%,hsl({{ title.hue }},80%,40%,.45),transparent 70%)"></div>
+{% endif %}
 
 <div x-data="{review:false}" @open-review.window="review=true" @keydown.escape.window="review=false">
 <div class="grid gap-8 md:grid-cols-[220px_1fr] lg:grid-cols-[240px_1fr_300px]">
@@ -33,9 +41,11 @@
     </p>
     <p class="mt-1 text-sm text-zinc-500">
       {% if title.runtime %}{{ title.runtime }} dk{% endif %}{% if title.seasons %}{{ title.seasons }} sezon{% endif %}{% if title.country %} · {{ title.country }}{% endif %}
+      {% if title.tmdb_id %} · <a href="https://www.themoviedb.org/{% if title.is_series %}tv{% else %}movie{% endif %}/{{ title.tmdb_id }}" target="_blank" rel="noopener" class="hover:text-sky-300">TMDB ↗</a>{% endif %}
     </p>
 
-    {% if title.overview %}<p class="mt-6 max-w-2xl text-[17px] leading-relaxed text-zinc-300">{{ title.overview }}</p>{% endif %}
+    {% if title.tagline %}<p class="mt-5 text-lg font-semibold italic text-orange-200/80">“{{ title.tagline }}”</p>{% endif %}
+    {% if title.overview %}<p class="mt-4 max-w-2xl text-[17px] leading-relaxed text-zinc-300">{{ title.overview }}</p>{% endif %}
 
     {% if title.cast_list %}
       <div class="mt-6">

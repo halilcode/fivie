@@ -81,6 +81,8 @@ class Title(models.Model):
     poster_url = models.URLField("afiş", blank=True)
     backdrop_url = models.URLField("arka plan", blank=True)
     tmdb_id = models.PositiveIntegerField(null=True, blank=True)
+    popularity = models.FloatField("popülerlik", default=0, db_index=True)
+    tmdb_synced_at = models.DateTimeField("TMDB'den son tam güncelleme", null=True, blank=True)
     search_text = models.TextField(blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -121,6 +123,10 @@ class Title(models.Model):
         if self.is_series and self.end_year != self.year:
             return f"{self.year}–{self.end_year or ''}"
         return str(self.year)
+
+    @property
+    def poster_small(self):
+        return self.poster_url.replace("/w500/", "/w185/") if self.poster_url else ""
 
     @property
     def cast_list(self):

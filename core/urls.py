@@ -10,6 +10,7 @@ urlpatterns = [
     path("diziler/", views.browse, {"kind": Title.SERIES}, name="series"),
     path("kesfet/", views.browse, name="browse"),
     path("ara/", views.search, name="search"),
+    path("tmdb/<str:kind>/<int:tmdb_id>/", views.tmdb_open, name="tmdb_open"),
 
     path("y/<slug:slug>/", views.title_detail, name="title_detail"),
     path("y/<slug:slug>/puan/", views.rate, name="rate"),

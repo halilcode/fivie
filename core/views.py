@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from . import tmdb
 from .forms import CommentForm, ListForm, ProfileForm, ReviewForm, SignupForm
 from .models import (
     Comment, Favorite, Follow, Genre, ListItem, ListLike, Review, ReviewLike, Title,
@@ -78,6 +79,7 @@ def home(request):
         .filter(buzz__gt=0)
         .order_by("-buzz", "-avg_rating")[:14]
     )
+    popular_now = Title.objects.with_stats().filter(popularity__gt=0).exclude(poster_url="").order_by("-popularity")[:16]
     top_rated = Title.objects.with_stats().filter(rating_count__gte=2).order_by("-avg_rating")[:14]
     top_series = Title.objects.with_stats().filter(kind=Title.SERIES, rating_count__gte=2).order_by("-avg_rating")[:7]
     popular_reviews = reviews_for(request.user).exclude(text="").order_by("-like_count", "-created_at")[:6]
@@ -91,6 +93,7 @@ def home(request):
 
     return render(request, "core/home.html", {
         "trending": trending,
+        "popular_now": popular_now,
         "top_rated": top_rated,
         "top_series": top_series,
         "popular_reviews": popular_reviews,
@@ -106,6 +109,7 @@ def home(request):
 
 SORTS = {
     "populer": ("Popüler", None),
+    "topluluk": ("Perde'de çok izlenen", None),
     "puan": ("En yüksek puan", None),
     "yeni": ("En yeni", "-year"),
     "eski": ("En eski", "year"),
@@ -126,7 +130,9 @@ def browse(request, kind=None):
     if sort not in SORTS:
         sort = "populer"
     if sort == "populer":
-        qs = qs.annotate(pop=Count("states", distinct=True)).order_by("-pop", "name")
+        qs = qs.order_by("-popularity", "name")
+    elif sort == "topluluk":
+        qs = qs.annotate(pop=Count("states", distinct=True)).order_by("-pop", "-popularity")
     elif sort == "puan":
         qs = qs.order_by(F("avg_rating").desc(nulls_last=True), "name")
     else:
@@ -161,16 +167,41 @@ def search(request):
         lst = get_object_or_404(UserList, pk=list_pk, user=request.user)
         return render(request, "partials/list_add_results.html", {
             "q": q, "titles": titles[:8], "list_pk": lst.pk,
+            "remote": tmdb.remote_results(q, titles[:8], limit=6) if q else [],
             "in_list": set(lst.items.values_list("title_id", flat=True)),
         })
     if is_htmx(request):
-        return render(request, "partials/search_results.html", {"q": q, "titles": titles[:6], "users": users[:3], "quick": True})
-    return render(request, "core/search.html", {"q": q, "titles": titles, "users": users, "lists": lists})
+        remote = tmdb.remote_results(q, titles[:6], limit=max(2, 7 - len(titles[:6]))) if q else []
+        return render(request, "partials/search_results.html",
+                      {"q": q, "titles": titles[:6], "users": users[:3], "remote": remote, "quick": True})
+    remote = tmdb.remote_results(q, titles, limit=18) if q else []
+    return render(request, "core/search.html", {"q": q, "titles": titles, "users": users, "lists": lists, "remote": remote})
+
+
+def tmdb_open(request, kind, tmdb_id):
+    """TMDB'deki bir yapımı (yoksa) içe aktarıp sayfasına yönlendirir. Böylece tüm TMDB kataloğu erişilebilir."""
+    if kind not in tmdb.PATH:
+        raise Http404
+    existing = Title.objects.filter(kind=kind, tmdb_id=tmdb_id).first()
+    if existing:
+        return redirect(existing)
+    if not tmdb.enabled():
+        raise Http404
+    try:
+        return redirect(tmdb.import_title(kind, tmdb_id))
+    except tmdb.TMDBNotFound:
+        raise Http404
+    except tmdb.TMDBError:
+        messages.error(request, "TMDB'ye şu an ulaşılamıyor, birazdan tekrar dene.")
+        return redirect("home")
 
 
 # ---------------------------------------------------------------- yapım sayfası
 
 def title_detail(request, slug):
+    base = get_object_or_404(Title, slug=slug)
+    if base.tmdb_id and not base.tmdb_synced_at:
+        tmdb.enrich(base)
     title = get_object_or_404(Title.objects.with_stats().prefetch_related("genres"), slug=slug)
     reviews = reviews_for(request.user).filter(title=title)
     histogram_raw = dict(
@@ -419,7 +450,19 @@ def list_delete(request, pk):
 def list_add(request, pk):
     """Listeye yapım ekler / çıkarır. Yapım sayfasındaki menüden ve liste düzenleme ekranından çağrılır."""
     lst = get_object_or_404(UserList, pk=pk, user=request.user)
-    title = get_object_or_404(Title, slug=request.POST.get("title"))
+    remote = request.POST.get("tmdb", "")  # "film:123" biçiminde; yerelde olmayan yapımlar için
+    if remote and ":" in remote and tmdb.enabled():
+        kind, _, tmdb_id = remote.partition(":")
+        if kind not in tmdb.PATH or not tmdb_id.isdigit():
+            raise Http404
+        title = Title.objects.filter(kind=kind, tmdb_id=int(tmdb_id)).first()
+        if title is None:
+            try:
+                title = tmdb.import_title(kind, int(tmdb_id))
+            except tmdb.TMDBError:
+                raise Http404
+    else:
+        title = get_object_or_404(Title, slug=request.POST.get("title"))
     item = ListItem.objects.filter(list=lst, title=title).first()
     if item:
         item.delete()

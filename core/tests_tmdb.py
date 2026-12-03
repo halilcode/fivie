@@ -1,0 +1,122 @@
+"""TMDB entegrasyonu testleri. Ağ kullanılmaz; core.tmdb.get sahte yanıtlarla değiştirilir."""
+
+from io import StringIO
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from . import tmdb
+from .models import ListItem, Title, UserList
+
+MOVIE_550_LIST = {"id": 550, "title": "Dövüş Kulübü", "original_title": "Fight Club", "release_date": "1999-10-15",
+                  "overview": "Uykusuzluk çeken bir adam…", "poster_path": "/fc.jpg", "backdrop_path": "/fcb.jpg",
+                  "popularity": 61.2, "genre_ids": [18, 53], "media_type": "movie"}
+MOVIE_550_DETAIL = {**MOVIE_550_LIST, "genres": [{"id": 18, "name": "Dram"}], "runtime": 139, "tagline": "Kuralları biliyorsun.",
+                    "production_countries": [{"iso_3166_1": "US", "name": "United States of America"}],
+                    "credits": {"cast": [{"name": "Brad Pitt"}, {"name": "Edward Norton"}],
+                                "crew": [{"name": "David Fincher", "job": "Director"}, {"name": "X", "job": "Writer"}]}}
+INTERSTELLAR_LIST = {"id": 157336, "title": "Yıldızlararası", "original_title": "Interstellar", "release_date": "2014-11-05",
+                     "overview": "Uzay yolculuğu…", "poster_path": "/is.jpg", "popularity": 90.0, "genre_ids": [12, 18, 878]}
+BB_LIST = {"id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "first_air_date": "2008-01-20",
+           "overview": "", "poster_path": "/bb.jpg", "popularity": 300.0, "genre_ids": [18, 80], "origin_country": ["US"]}
+BB_DETAIL = {**BB_LIST, "genres": [{"id": 18}, {"id": 80}], "number_of_seasons": 5, "status": "Ended",
+             "last_air_date": "2013-09-29", "created_by": [{"name": "Vince Gilligan"}],
+             "credits": {"cast": [{"name": "Bryan Cranston"}], "crew": []}}
+DARK_SERIES = {"id": 999, "name": "Yeni Dizi", "first_air_date": "2024-03-01", "overview": "x", "poster_path": "/n.jpg",
+               "popularity": 5.0, "genre_ids": [10765], "origin_country": ["TR"], "media_type": "tv"}
+
+
+def fake_get(path, **params):
+    lang = params.get("language", "tr-TR")
+    routes = {
+        "/movie/popular": {"results": [MOVIE_550_LIST, INTERSTELLAR_LIST], "total_pages": 1},
+        "/tv/popular": {"results": [BB_LIST, DARK_SERIES], "total_pages": 1},
+        "/movie/550": MOVIE_550_DETAIL,
+        "/tv/1396": BB_DETAIL if lang == "tr-TR" else {**BB_DETAIL, "overview": "A chemistry teacher…"},
+        "/tv/999": {**DARK_SERIES, "number_of_seasons": 1, "status": "Returning Series", "created_by": [],
+                    "credits": {"cast": [], "crew": []}},
+        "/search/multi": {"results": [MOVIE_550_LIST, {"id": 1, "media_type": "person", "name": "Kişi"}]},
+        "/search/movie": {"results": []},
+        "/search/tv": {"results": []},
+    }
+    if path not in routes:
+        raise tmdb.TMDBNotFound(path)
+    return routes[path]
+
+
+@override_settings(TMDB_API_KEY="test-key")
+@mock.patch("core.tmdb.get", side_effect=fake_get)
+class TMDBTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", stdout=StringIO())
+        cls.user = get_user_model().objects.create_user("tester", password="test-pass-123")
+
+    def setUp(self):
+        cache.clear()
+        tmdb._genre_cache.clear()
+
+    def test_parse_movie_and_series_detail(self, _):
+        m = tmdb.parse(Title.FILM, MOVIE_550_DETAIL)
+        self.assertEqual((m["name"], m["original_name"], m["year"], m["runtime"]), ("Dövüş Kulübü", "Fight Club", 1999, 139))
+        self.assertEqual((m["director"], m["country"]), ("David Fincher", "ABD"))
+        self.assertTrue(m["poster_url"].endswith("/w500/fc.jpg"))
+        s = tmdb.parse(Title.SERIES, BB_DETAIL)
+        self.assertEqual((s["seasons"], s["end_year"], s["director"], s["original_name"]), (5, 2013, "Vince Gilligan", ""))
+
+    def test_bulk_import_links_seed_titles_instead_of_duplicating(self, _):
+        before = Title.objects.count()
+        call_command("tmdb_import", "--sources", "popular", "--pages", "1", stdout=StringIO())
+        inter = Title.objects.get(original_name="Interstellar")
+        self.assertEqual(inter.tmdb_id, 157336)
+        self.assertIn("/w500/is.jpg", inter.poster_url)
+        self.assertEqual(Title.objects.filter(name="Breaking Bad").count(), 1)
+        self.assertEqual(Title.objects.get(name="Breaking Bad").tmdb_id, 1396)
+        self.assertEqual(Title.objects.count(), before + 2)  # Dövüş Kulübü + Yeni Dizi
+        new_series = Title.objects.get(tmdb_id=999)
+        self.assertEqual(sorted(g.name for g in new_series.genres.all()), ["Bilim Kurgu", "Fantastik"])
+        self.assertIsNone(new_series.tmdb_synced_at)
+
+    def test_title_page_enriches_lite_titles(self, _):
+        call_command("tmdb_import", "--sources", "popular", "--pages", "1", stdout=StringIO())
+        t = Title.objects.get(tmdb_id=550, kind=Title.FILM)
+        self.assertEqual(t.director, "")
+        r = self.client.get(t.get_absolute_url())
+        self.assertContains(r, "David Fincher")
+        self.assertContains(r, "Kuralları biliyorsun.")
+        t.refresh_from_db()
+        self.assertIsNotNone(t.tmdb_synced_at)
+
+    def test_english_overview_fallback(self, _):
+        t = tmdb.import_title(Title.SERIES, 1396)
+        self.assertEqual(t.overview, "A chemistry teacher…")
+
+    def test_search_shows_remote_and_open_imports_once(self, _):
+        r = self.client.get(reverse("search"), {"q": "dövüş"}, HTTP_HX_REQUEST="true")
+        url = reverse("tmdb_open", args=["film", 550])
+        self.assertContains(r, url)
+        self.assertContains(r, "TMDB'den ekle")
+        r = self.client.get(url)
+        t = Title.objects.get(tmdb_id=550, kind=Title.FILM)
+        self.assertRedirects(r, t.get_absolute_url())
+        self.client.get(url)
+        self.assertEqual(Title.objects.filter(tmdb_id=550).count(), 1)
+        # artık yerelde var: TMDB bölümünde tekrar çıkmaz
+        r = self.client.get(reverse("search"), {"q": "dövüş"})
+        self.assertNotContains(r, "TMDB'de bulunanlar")
+
+    def test_add_remote_title_to_list(self, _):
+        self.client.force_login(self.user)
+        lst = UserList.objects.create(user=self.user, name="Deneme")
+        self.client.post(reverse("list_add", args=[lst.pk]), {"tmdb": "film:550", "next": "edit"})
+        self.assertEqual(ListItem.objects.get(list=lst).title.name, "Dövüş Kulübü")
+
+    @override_settings(TMDB_API_KEY="")
+    def test_without_key_site_still_works(self, get):
+        self.assertEqual(self.client.get(reverse("search"), {"q": "dövüş"}).status_code, 200)
+        self.assertEqual(self.client.get(reverse("tmdb_open", args=["film", 550])).status_code, 404)
+        get.assert_not_called()

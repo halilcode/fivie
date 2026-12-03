@@ -5,6 +5,15 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# .env dosyasındaki ANAHTAR=değer satırlarını ortam değişkenlerine yükle (varsa)
+_env = BASE_DIR / ".env"
+if _env.exists():
+    for _line in _env.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
 # Geliştirme için varsayılanlar; canlıda ortam değişkenleriyle verilmeli.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-insecure-key-change-me")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
@@ -79,5 +88,6 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
-# İsteğe bağlı: gerçek film/dizi verisi çekmek için TMDB anahtarı
+# Film/dizi verisi ve afişler için TMDB anahtarı (v3 API key veya v4 okuma token'ı)
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
+TMDB_LANGUAGE = os.environ.get("TMDB_LANGUAGE", "tr-TR")

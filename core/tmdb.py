@@ -1,0 +1,306 @@
+"""TMDB (themoviedb.org) entegrasyonu: film/dizi verisi ve afişler.
+
+Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmış veya sertifikalandırılmış değildir.
+"""
+
+import json
+import logging
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from django.conf import settings
+from django.core.cache import cache
+from django.utils import timezone
+
+from .models import Genre, Title, tr_normalize
+
+log = logging.getLogger(__name__)
+
+API = "https://api.themoviedb.org/3"
+IMG = "https://image.tmdb.org/t/p/"
+
+# TMDB tür kimlikleri -> sitedeki Türkçe tür adları. Dizilerdeki birleşik türler ikiye bölünür.
+GENRES = {
+    28: ["Aksiyon"], 12: ["Macera"], 16: ["Animasyon"], 35: ["Komedi"], 80: ["Suç"],
+    99: ["Belgesel"], 18: ["Dram"], 10751: ["Aile"], 14: ["Fantastik"], 36: ["Tarih"],
+    27: ["Korku"], 10402: ["Müzik"], 9648: ["Gizem"], 10749: ["Romantik"], 878: ["Bilim Kurgu"],
+    10770: ["TV Filmi"], 53: ["Gerilim"], 10752: ["Savaş"], 37: ["Western"],
+    10759: ["Aksiyon", "Macera"], 10762: ["Çocuk"], 10763: ["Haber"], 10764: ["Reality"],
+    10765: ["Bilim Kurgu", "Fantastik"], 10766: ["Pembe Dizi"], 10767: ["Talk Show"],
+    10768: ["Savaş", "Politik"],
+}
+
+COUNTRIES = {
+    "TR": "Türkiye", "US": "ABD", "GB": "Birleşik Krallık", "FR": "Fransa", "DE": "Almanya",
+    "IT": "İtalya", "ES": "İspanya", "JP": "Japonya", "KR": "Güney Kore", "IN": "Hindistan",
+    "CN": "Çin", "CA": "Kanada", "AU": "Avustralya", "MX": "Meksika", "BR": "Brezilya",
+    "SE": "İsveç", "DK": "Danimarka", "NO": "Norveç", "RU": "Rusya", "IE": "İrlanda",
+    "NZ": "Yeni Zelanda", "BE": "Belçika", "NL": "Hollanda", "PL": "Polonya", "AR": "Arjantin",
+    "HK": "Hong Kong", "TW": "Tayvan", "IR": "İran", "CO": "Kolombiya", "FI": "Finlandiya",
+    "AT": "Avusturya", "CH": "İsviçre", "IL": "İsrail", "GR": "Yunanistan", "PT": "Portekiz",
+    "CZ": "Çekya", "HU": "Macaristan", "TH": "Tayland", "ZA": "Güney Afrika", "EG": "Mısır",
+}
+
+PATH = {Title.FILM: "movie", Title.SERIES: "tv"}
+KIND = {"movie": Title.FILM, "tv": Title.SERIES}
+
+
+class TMDBError(Exception):
+    pass
+
+
+class TMDBNotFound(TMDBError):
+    pass
+
+
+def enabled():
+    return bool(settings.TMDB_API_KEY)
+
+
+# ---------------------------------------------------------------- HTTP
+
+def get(path, **params):
+    key = settings.TMDB_API_KEY
+    if not key:
+        raise TMDBError("TMDB_API_KEY tanımlı değil (.env dosyasına ekleyin).")
+    params.setdefault("language", settings.TMDB_LANGUAGE)
+    headers = {"Accept": "application/json", "User-Agent": "perde/0.1"}
+    if key.startswith("eyJ"):  # v4 okuma token'ı
+        headers["Authorization"] = f"Bearer {key}"
+    else:  # v3 API anahtarı
+        params["api_key"] = key
+    url = f"{API}{path}?{urllib.parse.urlencode(params)}"
+
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=10) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 3:
+                time.sleep(float(e.headers.get("Retry-After") or 1 + attempt))
+                continue
+            if e.code == 404:
+                raise TMDBNotFound(path) from None
+            if e.code == 401:
+                raise TMDBError("TMDB anahtarı geçersiz (401).") from None
+            raise TMDBError(f"TMDB {e.code} hatası: {path}") from None  # URL'yi (anahtarı) loglama
+        except (urllib.error.URLError, TimeoutError) as e:
+            if attempt == 3:
+                raise TMDBError(f"TMDB'ye ulaşılamadı: {e}") from None
+            time.sleep(1 + attempt)
+
+
+# ---------------------------------------------------------------- dönüştürme
+
+def _year(date):
+    return int(date[:4]) if date and date[:4].isdigit() else None
+
+
+def _img(path, size):
+    return f"{IMG}{size}{path}" if path else ""
+
+
+def parse(kind, d):
+    """Liste, arama ya da detay yanıtını Title alanlarına çevirir. Yalnızca yanıtta olan alanları döndürür."""
+    name = d.get("title") or d.get("name") or ""
+    original = d.get("original_title") or d.get("original_name") or ""
+    data = {
+        "name": name[:200],
+        "original_name": original[:200] if original != name else "",
+        "year": _year(d.get("release_date") or d.get("first_air_date")),
+        "overview": d.get("overview") or "",
+        "poster_url": _img(d.get("poster_path"), "w500"),
+        "backdrop_url": _img(d.get("backdrop_path"), "w1280"),
+        "popularity": d.get("popularity") or 0,
+        "genre_ids": d.get("genre_ids") or [g["id"] for g in d.get("genres", [])],
+    }
+    if "tagline" in d:
+        data["tagline"] = (d.get("tagline") or "")[:255]
+
+    codes = d.get("origin_country") or [c["iso_3166_1"] for c in d.get("production_countries", [])]
+    if codes:
+        data["country"] = ", ".join(COUNTRIES.get(c, c) for c in codes[:3])[:100]
+
+    if "credits" in d:  # detay yanıtı
+        crew = d["credits"].get("crew", [])
+        data["cast"] = ", ".join(c["name"] for c in d["credits"].get("cast", [])[:6])[:500]
+        if kind == Title.FILM:
+            data["director"] = ", ".join(c["name"] for c in crew if c.get("job") == "Director")[:200]
+            data["runtime"] = d.get("runtime") or None
+        else:
+            data["director"] = ", ".join(c["name"] for c in d.get("created_by", []))[:200]
+            data["seasons"] = d.get("number_of_seasons") or None
+            ended = d.get("status") in ("Ended", "Canceled")
+            data["end_year"] = _year(d.get("last_air_date")) if ended else None
+    return data
+
+
+# ---------------------------------------------------------------- veritabanına yazma
+
+_genre_cache = {}
+
+
+def genres_for(ids):
+    names = {n for i in ids for n in GENRES.get(i, [])}
+    out = []
+    for n in sorted(names):
+        if n not in _genre_cache:
+            _genre_cache[n] = Genre.objects.get_or_create(name=n)[0]
+        out.append(_genre_cache[n])
+    return out
+
+
+def find_existing(kind, data):
+    """TMDB kimliği olmayan (elle/seed ile eklenmiş) aynı yapımı ad + yıl ile bulur."""
+    year = data.get("year")
+    if not year:
+        return None
+    wanted = {tr_normalize(data["name"]), tr_normalize(data.get("original_name"))} - {""}
+    for t in Title.objects.filter(kind=kind, tmdb_id__isnull=True, year__in=[year - 1, year, year + 1]):
+        if {tr_normalize(t.name), tr_normalize(t.original_name)} & wanted:
+            return t
+    return None
+
+
+def upsert(kind, tmdb_id, data, full=False):
+    title = Title.objects.filter(kind=kind, tmdb_id=tmdb_id).first() or find_existing(kind, data)
+    if title is None:
+        title = Title(kind=kind)
+    title.tmdb_id = tmdb_id
+    genre_ids = data.pop("genre_ids", [])
+    for field, value in data.items():
+        if field == "original_name" or value not in ("", None) or full:
+            if field in ("name", "overview", "poster_url") and not value and getattr(title, field):
+                continue  # boş değerle dolu alanı ezme
+            setattr(title, field, value)
+    if full:
+        title.tmdb_synced_at = timezone.now()
+    title.save()
+    if genre_ids:
+        title.genres.set(genres_for(genre_ids))
+    return title
+
+
+def fetch_detail(kind, tmdb_id):
+    d = get(f"/{PATH[kind]}/{tmdb_id}", append_to_response="credits")
+    if not d.get("overview"):  # Türkçe özet yoksa İngilizcesini kullan
+        try:
+            en = get(f"/{PATH[kind]}/{tmdb_id}", language="en-US")
+            d["overview"] = en.get("overview", "")
+            d["tagline"] = d.get("tagline") or en.get("tagline", "")
+        except TMDBError:
+            pass
+    return parse(kind, d)
+
+
+def import_title(kind, tmdb_id):
+    """Tek bir yapımı tüm ayrıntılarıyla içe aktarır (veya günceller)."""
+    return upsert(kind, tmdb_id, fetch_detail(kind, tmdb_id), full=True)
+
+
+def enrich(title):
+    """Yalnızca liste verisiyle eklenmiş bir yapımın yönetmen, oyuncu, süre gibi ayrıntılarını tamamlar."""
+    if not (enabled() and title.tmdb_id) or title.tmdb_synced_at:
+        return title
+    try:
+        return import_title(title.kind, title.tmdb_id)
+    except TMDBError as e:
+        log.warning("TMDB zenginleştirme başarısız (%s): %s", title, e)
+        return title
+
+
+# ---------------------------------------------------------------- arama
+
+def search(q, limit=10):
+    """TMDB'de film + dizi arar. Sonuçlar 10 dk önbelleğe alınır."""
+    if not (enabled() and q):
+        return []
+    key = "tmdb:search:" + tr_normalize(q)[:100]
+    results = cache.get(key)
+    if results is None:
+        try:
+            raw = get("/search/multi", query=q, include_adult="false").get("results", [])
+        except TMDBError as e:
+            log.warning("TMDB arama başarısız: %s", e)
+            return []
+        results = []
+        for r in raw:
+            kind = KIND.get(r.get("media_type"))
+            if kind:
+                data = parse(kind, r)
+                results.append({"kind": kind, "tmdb_id": r["id"], **data})
+        results.sort(key=lambda r: (not r["poster_url"], -r["popularity"]))
+        cache.set(key, results, 600)
+    return results[:limit]
+
+
+def remote_results(q, exclude_titles=(), limit=8):
+    """Yerelde olmayan TMDB sonuçlarını, şablonda afiş olarak gösterilebilecek kaydedilmemiş Title nesneleri olarak döndürür."""
+    have = {(t.kind, t.tmdb_id) for t in exclude_titles if t.tmdb_id}
+    found = search(q, limit=20)
+    known = set(
+        Title.objects.filter(tmdb_id__in=[r["tmdb_id"] for r in found]).values_list("kind", "tmdb_id")
+    ) | have
+    out = []
+    for r in found:
+        if (r["kind"], r["tmdb_id"]) in known:
+            continue
+        t = Title(kind=r["kind"], tmdb_id=r["tmdb_id"], name=r["name"], year=r["year"],
+                  poster_url=r["poster_url"], slug=f"tmdb-{r['kind']}-{r['tmdb_id']}")
+        t.is_remote = True
+        out.append(t)
+        if len(out) >= limit:
+            break
+    return out
+
+
+# ---------------------------------------------------------------- toplu içe aktarma
+
+SOURCES = {
+    "popular": [(Title.FILM, "/movie/popular", {}), (Title.SERIES, "/tv/popular", {})],
+    "top_rated": [(Title.FILM, "/movie/top_rated", {}), (Title.SERIES, "/tv/top_rated", {})],
+    "trending": [(Title.FILM, "/trending/movie/week", {}), (Title.SERIES, "/trending/tv/week", {})],
+    "now": [(Title.FILM, "/movie/now_playing", {}), (Title.SERIES, "/tv/on_the_air", {})],
+    "turkish": [
+        (Title.FILM, "/discover/movie", {"with_origin_country": "TR", "sort_by": "vote_count.desc"}),
+        (Title.SERIES, "/discover/tv", {"with_origin_country": "TR", "sort_by": "vote_count.desc"}),
+    ],
+}
+
+
+def iter_source(source, pages):
+    """Bir kaynağın sayfalarını gezer; (kind, tmdb_id, data) üretir."""
+    for kind, path, params in SOURCES[source]:
+        for page in range(1, pages + 1):
+            resp = get(path, page=page, **params)
+            for r in resp.get("results", []):
+                if r.get("adult"):
+                    continue
+                yield kind, r["id"], parse(kind, r)
+            if page >= min(resp.get("total_pages", 1), 500):
+                break
+
+
+def match_existing(title):
+    """TMDB kimliği olmayan bir yapımı TMDB'de arayıp eşleştirir."""
+    query = title.original_name or title.name
+    path = "/search/movie" if title.kind == Title.FILM else "/search/tv"
+    params = {"query": query}
+    if title.year:
+        params["year" if title.kind == Title.FILM else "first_air_date_year"] = title.year
+    results = get(path, **params).get("results", [])
+    if not results and title.original_name:
+        params["query"] = title.name
+        results = get(path, **params).get("results", [])
+    if not results:
+        return None
+    best = max(results[:5], key=lambda r: r.get("vote_count", 0))
+    data = fetch_detail(title.kind, best["id"])
+    if Title.objects.filter(kind=title.kind, tmdb_id=best["id"]).exclude(pk=title.pk).exists():
+        return None  # başka bir kayıt zaten bu yapım
+    # Elle eklenmiş kayda doğrudan yaz (ad farklı olsa bile)
+    title.tmdb_id = best["id"]
+    title.save(update_fields=["tmdb_id"])
+    return upsert(title.kind, best["id"], data, full=True)

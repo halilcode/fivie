@@ -1,8 +1,9 @@
 {% load perde %}
-<{% if link %}a href="{{ t.get_absolute_url }}"{% else %}div{% endif %} title="{{ t.name }} ({{ t.year_label }})"
+<{% if link %}a href="{% if t.is_remote %}{% url 'tmdb_open' t.kind t.tmdb_id %}{% else %}{{ t.get_absolute_url }}{% endif %}"{% else %}div{% endif %} title="{{ t.name }} ({{ t.year_label }})"
   class="group relative block aspect-[2/3] overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:ring-orange-400/70 hover:shadow-[0_14px_40px_-12px_rgba(249,115,22,.55)]">
   {% if t.poster_url %}
-    <img src="{{ t.poster_url }}" alt="{{ t.name }}" loading="lazy" class="h-full w-full object-cover">
+    <img src="{% if size == 'sm' %}{{ t.poster_small }}{% else %}{{ t.poster_url }}{% endif %}" alt="{{ t.name }}" loading="lazy" decoding="async"
+         class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
   {% else %}
     <div class="absolute inset-0" style="background:radial-gradient(120% 80% at 20% 0%,hsl({{ t.hue }},85%,55%,.55),transparent 60%),linear-gradient(165deg,hsl({{ t.hue }},55%,28%),hsl({{ t.hue|add:40 }},60%,10%))"></div>
     <div class="absolute inset-0 opacity-30 mix-blend-overlay" style="background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 3px)"></div>

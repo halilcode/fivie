@@ -11,6 +11,13 @@
       {% for t in titles %}<div>{% poster t %}<p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ t.name }}</p><p class="text-xs text-zinc-500">{{ t.year_label }}</p></div>{% endfor %}
     </div>
   {% endif %}
+  {% if remote %}
+    <h2 class="section-title mb-1 mt-10">TMDB'de bulunanlar</h2>
+    <p class="mb-4 text-sm text-zinc-500">Henüz Perde'de olmayan yapımlar. Tıkla, hemen eklensin.</p>
+    <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+      {% for t in remote %}<div>{% poster t %}<p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ t.name }}</p><p class="text-xs text-zinc-500">{{ t.get_kind_display }}{% if t.year %} · {{ t.year }}{% endif %}</p></div>{% endfor %}
+    </div>
+  {% endif %}
   {% if users %}
     <h2 class="section-title mb-4 mt-10">Kişiler</h2>
     <div class="flex flex-wrap gap-3">
@@ -21,7 +28,7 @@
     <h2 class="section-title mb-4 mt-10">Listeler</h2>
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for l in lists %}{% include "partials/list_card.html" with l=l %}{% endfor %}</div>
   {% endif %}
-  {% if not titles and not users and not lists %}
+  {% if not titles and not users and not lists and not remote %}
     <div class="py-20 text-center"><p class="text-5xl">🫥</p><p class="mt-3 text-lg font-bold text-white">Hiçbir şey bulamadık</p><p class="text-zinc-500">Farklı bir kelime dene.</p></div>
   {% endif %}
 {% endif %}
