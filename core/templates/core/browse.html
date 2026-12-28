@@ -1,34 +1,16 @@
 {% extends "base.html" %}
 {% load fivie %}
-{% block title %}{% if kind == 'film' %}Filmler{% elif kind == 'dizi' %}Diziler{% else %}Keşfet{% endif %} — fivie{% endblock %}
+{% block title %}{% if kind == 'film' %}Filmler{% elif kind == 'dizi' %}Diziler{% elif kind == 'anime' %}Animeler{% else %}Keşfet{% endif %} — fivie{% endblock %}
 {% block content %}
-<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-  <div>
-    <h1 class="text-3xl font-extrabold tracking-tight text-white">{% if kind == 'film' %}🎬 Filmler{% elif kind == 'dizi' %}📺 Diziler{% else %}✨ Keşfet{% endif %}</h1>
-    <p class="mt-1 text-sm text-zinc-500">{{ page.paginator.count }} yapım</p>
-  </div>
-  <div class="flex flex-wrap gap-1 rounded-full bg-white/5 p-1 text-xs font-bold">
-    {% for key, label in sorts.items %}
-      <a href="?sirala={{ key }}{% if genre %}&tur={{ genre }}{% endif %}" class="rounded-full px-3 py-1.5 {% if sort == key %}bg-white/10 text-white{% else %}text-zinc-500 hover:text-zinc-300{% endif %}">{{ label }}</a>
-    {% endfor %}
-  </div>
-</div>
-<div class="no-scrollbar -mx-4 mb-8 flex gap-2 overflow-x-auto px-4 text-sm font-semibold">
-  <a href="?sirala={{ sort }}" class="shrink-0 rounded-full border px-4 py-1.5 {% if not genre %}border-orange-500 bg-orange-500/15 text-orange-200{% else %}border-white/10 text-zinc-400 hover:text-white{% endif %}">Tümü</a>
-  {% for g in genres %}
-    <a href="?sirala={{ sort }}&tur={{ g.slug }}" class="shrink-0 rounded-full border px-4 py-1.5 {% if genre == g.slug %}border-orange-500 bg-orange-500/15 text-orange-200{% else %}border-white/10 text-zinc-400 hover:text-white{% endif %}">{{ g.name }}</a>
-  {% endfor %}
-</div>
-<div class="grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4 md:grid-cols-5 lg:grid-cols-6">
-  {% for t in page %}
-    <div class="rise" style="animation-delay:{{ forloop.counter0 }}0ms">
-      {% poster t %}
-      <p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ t.name }}</p>
-      <p class="text-xs text-zinc-500">{{ t.year_label }}{% if t.avg_rating %} · <span class="text-amber-300">★ {{ t.avg_rating|avg5 }}</span>{% endif %}</p>
-    </div>
-  {% empty %}
-    <p class="col-span-full py-16 text-center text-zinc-500">Bu filtrede yapım bulunamadı.</p>
-  {% endfor %}
-</div>
-{% include "partials/pagination.html" %}
+{% include "partials/browse_body.html" %}
+<script>
+  // Tür çubuğu yenilenince kaydırma yeri korunsun (seçtiğin tür gözden kaybolmasın)
+  document.addEventListener("htmx:beforeSwap", e => {
+    if (e.detail.target.id === "browse") window.__chipX = document.querySelector("#browse .genre-chips")?.scrollLeft || 0;
+  });
+  document.addEventListener("htmx:afterSettle", () => {
+    const chips = document.querySelector("#browse .genre-chips");
+    if (chips && window.__chipX != null) { chips.scrollLeft = window.__chipX; window.__chipX = null; }
+  });
+</script>
 {% endblock %}

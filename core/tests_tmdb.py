@@ -19,15 +19,15 @@ MOVIE_550_LIST = {"id": 550, "title": "Dövüş Kulübü", "original_title": "Fi
                   "popularity": 61.2, "genre_ids": [18, 53], "media_type": "movie"}
 MOVIE_550_DETAIL = {**MOVIE_550_LIST, "genres": [{"id": 18, "name": "Dram"}], "runtime": 139, "tagline": "Kuralları biliyorsun.",
                     "production_countries": [{"iso_3166_1": "US", "name": "United States of America"}],
-                    "credits": {"cast": [{"name": "Brad Pitt"}, {"name": "Edward Norton"}],
-                                "crew": [{"name": "David Fincher", "job": "Director"}, {"name": "X", "job": "Writer"}]}}
+                    "credits": {"cast": [{"id": 287, "name": "Brad Pitt"}, {"id": 819, "name": "Edward Norton"}],
+                                "crew": [{"id": 7467, "name": "David Fincher", "job": "Director"}, {"id": 1, "name": "X", "job": "Writer"}]}}
 INTERSTELLAR_LIST = {"id": 157336, "title": "Yıldızlararası", "original_title": "Interstellar", "release_date": "2014-11-05",
                      "overview": "Uzay yolculuğu…", "poster_path": "/is.jpg", "popularity": 90.0, "genre_ids": [12, 18, 878]}
 BB_LIST = {"id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "first_air_date": "2008-01-20",
            "overview": "", "poster_path": "/bb.jpg", "popularity": 300.0, "genre_ids": [18, 80], "origin_country": ["US"]}
 BB_DETAIL = {**BB_LIST, "genres": [{"id": 18}, {"id": 80}], "number_of_seasons": 5, "status": "Ended",
-             "last_air_date": "2013-09-29", "created_by": [{"name": "Vince Gilligan"}],
-             "credits": {"cast": [{"name": "Bryan Cranston"}], "crew": []}}
+             "last_air_date": "2013-09-29", "created_by": [{"id": 66633, "name": "Vince Gilligan"}],
+             "credits": {"cast": [{"id": 17419, "name": "Bryan Cranston"}], "crew": []}}
 DARK_SERIES = {"id": 999, "name": "Yeni Dizi", "first_air_date": "2024-03-01", "overview": "x", "poster_path": "/n.jpg",
                "popularity": 5.0, "genre_ids": [10765], "origin_country": ["TR"], "media_type": "tv"}
 
@@ -71,6 +71,17 @@ class TMDBTests(TestCase):
         self.assertTrue(m["poster_url"].endswith("/w500/fc.jpg"))
         s = tmdb.parse(Title.SERIES, BB_DETAIL)
         self.assertEqual((s["seasons"], s["end_year"], s["director"], s["original_name"]), (5, 2013, "Vince Gilligan", ""))
+        self.assertEqual(m["_credits"], [(7467, "David Fincher", "director", 0), (287, "Brad Pitt", "cast", 0),
+                                         (819, "Edward Norton", "cast", 1)])
+        self.assertEqual(s["_credits"], [(66633, "Vince Gilligan", "creator", 0), (17419, "Bryan Cranston", "cast", 0)])
+
+    def test_details_store_people_with_tmdb_ids(self, _):
+        from .models import Credit
+        t = tmdb.import_title(Title.FILM, 550)
+        self.assertEqual([(c.person.tmdb_id, c.role) for c in t.credits.select_related("person")],
+                         [(7467, "director"), (287, "cast"), (819, "cast")])
+        call_command("tmdb_import", "--credits", stdout=StringIO())  # eksikleri tamamlar, varolanları bozmaz
+        self.assertEqual(Credit.objects.filter(title=t).count(), 3)
 
     def test_bulk_import_links_seed_titles_instead_of_duplicating(self, _):
         before = Title.objects.count()
@@ -230,3 +241,39 @@ class SiteInfoTests(TestCase):
         self.assertFalse(Review.objects.filter(user__username="selin").exists())
         self.assertTrue(User.objects.filter(username="mert").exists())
         self.assertTrue(Title.objects.exists())
+
+
+class AnimeFlagTests(TestCase):
+    def test_parse_marks_japanese_animation(self):
+        from core import tmdb
+        from core.models import Title
+        tv = {"id": 1, "name": "X", "genre_ids": [16, 10759], "original_language": "ja", "origin_country": ["JP"]}
+        self.assertTrue(tmdb.parse(Title.SERIES, tv)["is_anime"])
+        film = {"id": 2, "title": "Y", "genre_ids": [16], "original_language": "ja"}  # film listelerinde ülke yok
+        self.assertTrue(tmdb.parse(Title.FILM, film)["is_anime"])
+        western = {"id": 3, "title": "Z", "genre_ids": [16], "original_language": "en", "origin_country": ["US"]}
+        self.assertFalse(tmdb.parse(Title.FILM, western)["is_anime"])
+        live = {"id": 4, "name": "W", "genre_ids": [18], "original_language": "ja", "origin_country": ["JP"]}
+        self.assertFalse(tmdb.parse(Title.SERIES, live)["is_anime"])
+        self.assertNotIn("is_anime", tmdb.parse(Title.FILM, {"id": 5, "title": "Q"}))  # bilgi yoksa dokunma
+
+
+class ReadableNameTests(TestCase):
+    """Türkçe adı olmayan (Japonca) yapımlar İngilizce adla görünür; Japonca ad aramada kalır, adres okunur olur."""
+
+    def test_detail_uses_english_name_and_fixes_slug(self):
+        from core import tmdb
+        from core.models import Title
+        t = Title.objects.create(name="ちびまる子ちゃん", kind=Title.SERIES, year=1990, tmdb_id=777)
+        self.assertNotRegex(t.slug, "[a-z]")
+        tr = {"id": 777, "name": "ちびまる子ちゃん", "original_name": "ちびまる子ちゃん", "overview": "",
+              "genre_ids": [16], "original_language": "ja", "origin_country": ["JP"], "credits": {"cast": [], "crew": []}}
+        en = {"id": 777, "name": "Chibi Maruko-chan", "overview": "A girl."}
+        with mock.patch.object(tmdb, "get", side_effect=lambda path, **p: en if p.get("language") == "en-US" else tr):
+            data = tmdb.fetch_detail(Title.SERIES, 777)
+        t = tmdb.upsert(Title.SERIES, 777, data, full=True)
+        self.assertEqual(t.name, "Chibi Maruko-chan")
+        self.assertEqual(t.original_name, "ちびまる子ちゃん")
+        self.assertEqual(t.overview, "A girl.")
+        self.assertTrue(t.is_anime)
+        self.assertEqual(t.slug, "chibi-maruko-chan-1990")

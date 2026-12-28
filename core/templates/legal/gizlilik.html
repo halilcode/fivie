@@ -1,0 +1,36 @@
+{% extends "legal/base.html" %}
+{% block legal %}
+<p>Gizliliğine önem veriyoruz. Bu sayfa, fivie'de verilerine ne olduğunu sade bir dille özetler. Yasal ayrıntılar <a href="{% url 'legal_kvkk' %}">KVKK Aydınlatma Metni</a>'nde yer alır.</p>
+
+<h2>Kısaca</h2>
+<ul>
+  <li>Yalnızca siteyi kullanabilmen için gereken bilgileri topluyoruz.</li>
+  <li>Reklam göstermiyoruz, ziyaretçi takip araçları kullanmıyoruz, verilerini satmıyoruz.</li>
+  <li>Parolanı şifrelenmiş olarak saklıyoruz; biz de göremeyiz.</li>
+  <li>İstediğin zaman verilerini öğrenebilir, düzeltebilirsin; hesabını ve tüm verilerini <a href="{% url 'settings' %}#hesap-sil">Ayarlar</a>'dan kendin silebilirsin.</li>
+</ul>
+
+<h2>Herkese açık olanlar</h2>
+<p>fivie bir topluluk sitesidir. Kullanıcı adın, görünen adın, profil fotoğrafın, "hakkımda" yazın, takipçi ve takip sayıların, başkalarının incelemelerine yazdığın yanıtlar ve beğenilerin <b>herkes tarafından görülebilir</b>.</p>
+<p>İzlediklerin, günlüğün ve puanların, incelemelerin, izleme listen, listelerin, favorilerin ve kimleri takip ettiğin ile seni kimlerin takip ettiği de varsayılan olarak herkese açıktır. Bunların her biri için <a href="{% url 'settings' %}#gizlilik">Ayarlar → Gizlilik</a> bölümünden <b>Herkes</b>, <b>Takip ettiklerim</b> ya da <b>Yalnız ben</b> seçebilirsin. Profilini tamamen <b>gizli</b> yaptığında ise her şeyini birden yalnız takip ettiklerinin ya da yalnız senin görmeni seçersin. Gizlediğin içerikler profilinde, akışlarda, yapım sayfalarında ve aramada başkalarına gösterilmez. Verdiğin puanlar yapımların ortalama puanına adın görünmeden katılmaya devam eder.</p>
+<p>Profil fotoğrafı yüklediğinde fotoğraf kare olarak kırpılır ve yeniden kaydedilir; bu sırada fotoğrafın içindeki konum, cihaz ve çekim bilgileri (EXIF) silinir. Fotoğrafı kaldırdığında ya da hesabını sildiğinde dosya sunucudan da silinir.</p>
+<p>Paylaşmak istemediğin kişisel bilgileri (telefon, adres gibi) incelemelere ve profiline yazmamanı öneririz.</p>
+
+<h2>Gizli kalanlar</h2>
+<p>E-posta adresin, parolan, IP adresin ve Google hesap kimliğin başka kullanıcılara gösterilmez.</p>
+
+<h2>E-postalar</h2>
+<p>E-posta adresine yalnızca hesabınla ilgili zorunlu e-postalar gönderiyoruz: kayıt doğrulama kodu ve istediğinde şifre sıfırlama bağlantısı. Bülten ya da reklam e-postası göndermiyoruz.</p>
+
+<h2>Üçüncü taraf hizmetler</h2>
+<p>Sayfalar açılırken afişler TMDB'den, yazı tipleri Google'dan ve bazı kod dosyaları içerik dağıtım ağlarından yüklenir; bu hizmetler IP adresini görebilir. Ayrıntılar için <a href="{% url 'legal_kvkk' %}#aktarim">KVKK Aydınlatma Metni</a>'ne ve <a href="{% url 'legal_cookies' %}">Çerez Politikası</a>'na bakabilirsin.</p>
+
+<h2>Çocuklar</h2>
+<p>fivie 13 yaşından küçükler için tasarlanmamıştır. 13 yaşından küçük bir çocuğun hesap açtığını fark edersen bize yaz; hesabı sileriz.</p>
+
+<h2>Değişiklikler</h2>
+<p>Bu metni zaman zaman güncelleyebiliriz. Önemli bir değişiklik olursa sitede duyururuz. Güncel tarih sayfanın başında yazar.</p>
+
+<h2>İletişim</h2>
+<p>Gizlilikle ilgili her soru ve talebin için: {% include "legal/_contact.html" %}</p>
+{% endblock %}

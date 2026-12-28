@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% load fivie humanize %}
 {% block title %}{{ lst.name }} — fivie{% endblock %}
+{% block og_title %}{{ lst.name }} · {{ rows|length }} yapımlık liste — fivie{% endblock %}
+{% block og_description %}{{ lst.description|default:"" }}{% if not lst.description %}{{ lst.user.profile.name }} hazırladı: {% for r in rows|slice:":4" %}{{ r.title.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if rows|length > 4 %} ve daha fazlası{% endif %}.{% endif %}{% endblock %}
+{% block og_image_tags %}{% if rows %}{% og_image rows.0.title %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-5xl">
   <a href="{% url 'profile' lst.user.username %}" class="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-white">
@@ -18,7 +21,7 @@
 
   {% if user.is_authenticated and rows %}
     <div class="card mt-6 flex items-center gap-4 p-4">
-      <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-gradient-to-r from-orange-500 to-pink-500" style="width:{{ watched_pct }}%"></div></div>
+      <div class="h-2 flex-1 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-gradient-to-r from-purple-500 to-pink-500" style="width:{{ watched_pct }}%"></div></div>
       <p class="text-sm font-bold text-white">{{ watched_count }}/{{ rows|length }} izledin <span class="text-zinc-500">(%{{ watched_pct }})</span></p>
     </div>
   {% endif %}
@@ -30,7 +33,7 @@
           <span class="w-10 text-center text-3xl font-black italic text-zinc-600">{{ forloop.counter }}</span>
           <div class="w-16 shrink-0 sm:w-20 {% if row.title.pk in watched_ids %}ring-2 ring-emerald-500/60 rounded-xl{% endif %}">{% poster row.title "sm" %}</div>
           <div class="min-w-0 flex-1">
-            <a href="{{ row.title.get_absolute_url }}" class="text-lg font-extrabold text-white hover:text-orange-300">{{ row.title.name }}</a>
+            <a href="{{ row.title.get_absolute_url }}" class="text-lg font-extrabold text-white hover:text-purple-300">{{ row.title.name }}</a>
             <p class="text-sm text-zinc-500">{{ row.title.get_kind_display }} · {{ row.title.year_label }}{% if row.title.director %} · {{ row.title.director }}{% endif %}</p>
             {% if row.item.note %}<p class="mt-1 text-sm italic text-zinc-400">“{{ row.item.note }}”</p>{% endif %}
           </div>

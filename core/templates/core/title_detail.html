@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% load fivie humanize %}
 {% block title %}{{ title.name }} ({{ title.year_label }}) — fivie{% endblock %}
+{% block og_type %}video.{% if title.is_series %}tv_show{% else %}movie{% endif %}{% endblock %}
+{% block og_title %}{{ title.name }} ({{ title.year_label }}) · {% if title.is_series %}Dizi{% else %}Film{% endif %} — fivie{% endblock %}
+{% block description %}{{ title.overview|default:site_description|truncatechars:200 }}{% endblock %}
+{% block og_description %}{% if title.avg_rating %}★ {{ title.avg_rating|avg5 }} · {% endif %}{{ title.overview|default:site_description|truncatechars:200 }}{% endblock %}
+{% block og_image_tags %}{% og_image title %}{% endblock %}
 {% block content %}
 
 {% if title.backdrop_url %}
@@ -19,7 +24,7 @@
 
   {# ---------- Afiş ---------- #}
   <div class="mx-auto w-48 md:w-full">
-    <div class="shadow-[0_30px_60px_-20px_rgba(0,0,0,.9)]">{% poster title "lg" False %}</div>
+    <div class="shadow-[0_30px_60px_-20px_rgba(0,0,0,.9)]">{% poster title "lg" False dim=False %}</div>
     <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
       <div class="rounded-xl bg-white/5 py-2"><p class="font-extrabold text-emerald-300">{{ watch_count }}</p><p class="text-zinc-500">izledi</p></div>
       <div class="rounded-xl bg-white/5 py-2"><p class="font-extrabold text-pink-300">{{ fav_count }}</p><p class="text-zinc-500">favori</p></div>
@@ -31,27 +36,31 @@
   <div class="min-w-0">
     <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
       <span class="rounded-full bg-white/10 px-2.5 py-1 uppercase tracking-wider text-zinc-300">{{ title.get_kind_display }}</span>
-      {% for g in title.genres.all %}<a href="{% url 'browse' %}?tur={{ g.slug }}" class="rounded-full border border-white/10 px-2.5 py-1 text-zinc-400 hover:border-orange-500/40 hover:text-orange-300">{{ g.name }}</a>{% endfor %}
+      {% for g in title.genres.all %}<a href="{% url 'browse' %}?tur={{ g.slug }}" class="rounded-full border border-white/10 px-2.5 py-1 text-zinc-400 hover:border-purple-500/40 hover:text-purple-300">{{ g.name }}</a>{% endfor %}
     </div>
     <h1 class="mt-3 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">{{ title.name }}</h1>
     <p class="mt-2 text-zinc-400">
       <span class="font-semibold text-zinc-200">{{ title.year_label }}</span>
       {% if title.original_name %} · <span class="italic">{{ title.original_name }}</span>{% endif %}
-      {% if title.director %} · {% if title.is_series %}Yaratıcı{% else %}Yönetmen{% endif %} <span class="font-semibold text-zinc-200">{{ title.director }}</span>{% endif %}
+      {% if title.director %} · {% if title.is_series %}Yaratıcı{% else %}Yönetmen{% endif %} {% if makers %}{% for p in makers %}<a href="{{ p.get_absolute_url }}" class="font-semibold text-zinc-200 underline decoration-white/20 underline-offset-4 hover:text-purple-300 hover:decoration-purple-300">{{ p.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{% for d in title.director_list %}<a href="{% url 'person' %}?ad={{ d|urlencode }}" class="font-semibold text-zinc-200 underline decoration-white/20 underline-offset-4 hover:text-purple-300 hover:decoration-purple-300">{{ d }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% endif %}
     </p>
     <p class="mt-1 text-sm text-zinc-500">
-      {% if title.runtime %}{{ title.runtime }} dk{% endif %}{% if title.seasons %}{{ title.seasons }} sezon{% endif %}{% if title.country %} · {{ title.country }}{% endif %}
+      {% if title.is_series %}{% if title.seasons %}{{ title.seasons }} sezon{% endif %}{% if title.runtime %}{% if title.seasons %} · {% endif %}bölüm {{ title.runtime }} dk{% endif %}{% elif title.runtime %}{{ title.runtime }} dk{% endif %}{% if title.country %} · {{ title.country }}{% endif %}
       {% if title.tmdb_id %} · <a href="https://www.themoviedb.org/{% if title.is_series %}tv{% else %}movie{% endif %}/{{ title.tmdb_id }}" target="_blank" rel="noopener" class="hover:text-sky-300">TMDB ↗</a>{% endif %}
     </p>
 
-    {% if title.tagline %}<p class="mt-5 text-lg font-semibold italic text-orange-200/80">“{{ title.tagline }}”</p>{% endif %}
+    {% if title.tagline %}<p class="mt-5 text-lg font-semibold italic text-purple-200/80">“{{ title.tagline }}”</p>{% endif %}
     {% if title.overview %}<p class="mt-4 max-w-2xl text-[17px] leading-relaxed text-zinc-300">{{ title.overview }}</p>{% endif %}
 
     {% if title.cast_list %}
       <div class="mt-6">
         <p class="text-xs font-bold uppercase tracking-[.2em] text-zinc-500">Oyuncular</p>
         <div class="mt-2 flex flex-wrap gap-2">
-          {% for c in title.cast_list %}<a href="{% url 'search' %}?q={{ c|urlencode }}" class="rounded-full bg-white/5 px-3 py-1 text-sm text-zinc-300 hover:bg-white/10">{{ c }}</a>{% endfor %}
+          {% if cast_people %}
+            {% for p in cast_people %}<a href="{{ p.get_absolute_url }}" class="rounded-full bg-white/5 px-3 py-1 text-sm text-zinc-300 hover:bg-white/10">{{ p.name }}</a>{% endfor %}
+          {% else %}
+            {% for c in title.cast_list %}<a href="{% url 'person' %}?ad={{ c|urlencode }}" class="rounded-full bg-white/5 px-3 py-1 text-sm text-zinc-300 hover:bg-white/10">{{ c }}</a>{% endfor %}
+          {% endif %}
         </div>
       </div>
     {% endif %}
@@ -72,7 +81,7 @@
       <div class="flex h-24 flex-1 items-end gap-1" title="Puan dağılımı">
         {% for b in histogram %}
           <div class="group relative flex h-full flex-1 flex-col justify-end">
-            <div class="rounded-t-md bg-gradient-to-t from-orange-600/70 to-pink-500/80 transition group-hover:from-orange-400 group-hover:to-pink-400" style="height:max({{ b.pct }}%,3px)"></div>
+            <div class="rounded-t-md bg-gradient-to-t from-purple-600/70 to-pink-500/80 transition group-hover:from-purple-400 group-hover:to-pink-400" style="height:max({{ b.pct }}%,3px)"></div>
             <span class="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-black/80 px-1.5 py-0.5 text-[10px] text-white opacity-0 group-hover:opacity-100">{{ b.v|stars }} · {{ b.c }}</span>
           </div>
         {% endfor %}
@@ -94,7 +103,7 @@
     {% if friends_reviews %}
       <section>
         <h2 class="section-title mb-4">👀 Takip ettiklerinden</h2>
-        <div class="space-y-3">{% for r in friends_reviews %}{% include "partials/review_card.html" with r=r %}{% endfor %}</div>
+        <div class="review-list">{% for r in friends_reviews %}{% include "partials/review_card.html" with r=r %}{% endfor %}</div>
       </section>
     {% endif %}
 
@@ -106,12 +115,12 @@
           <button @click="tab='yeni'" :class="tab==='yeni' ? 'bg-white/10 text-white' : 'text-zinc-500'" class="rounded-full px-3 py-1.5">En yeni</button>
         </div>
       </div>
-      <div x-show="tab==='populer'" class="space-y-3">
+      <div x-show="tab==='populer'" class="review-list">
         {% for r in popular_reviews %}{% include "partials/review_card.html" with r=r %}{% empty %}
           <div class="card p-8 text-center"><p class="text-3xl">✍️</p><p class="mt-2 font-bold text-white">Henüz inceleme yok</p><p class="text-sm text-zinc-500">İlk düşünceleri sen paylaş.</p></div>
         {% endfor %}
       </div>
-      <div x-show="tab==='yeni'" x-cloak class="space-y-3">
+      <div x-show="tab==='yeni'" x-cloak class="review-list">
         {% for r in recent_reviews %}{% include "partials/review_card.html" with r=r %}{% endfor %}
       </div>
     </section>
@@ -135,33 +144,35 @@
 
 {# ---------- İnceleme / günlük penceresi ---------- #}
 {% if user.is_authenticated %}
-<div x-show="review" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" x-transition.opacity>
+<div x-show="review" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-[#07050c]/75 p-0 backdrop-blur-sm sm:items-center sm:p-4" x-transition.opacity>
   <div @click.outside="review=false" x-show="review" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-y-8 opacity-0"
-       class="w-full max-w-lg rounded-t-3xl border border-white/10 bg-[#15151c] p-6 shadow-2xl sm:rounded-3xl">
+       class="dialog-purple w-full max-w-lg rounded-t-3xl p-6 sm:rounded-3xl">
     <div class="flex items-start gap-4">
-      <div class="w-16 shrink-0">{% poster title "sm" False %}</div>
+      <div class="w-16 shrink-0">{% poster title "sm" False dim=False %}</div>
       <div class="flex-1">
-        <p class="text-xs font-bold uppercase tracking-[.2em] text-zinc-500">Günlüğe ekle</p>
+        <p class="text-xs font-bold uppercase tracking-[.2em] text-purple-300">Günlüğe ekle</p>
         <h3 class="text-xl font-extrabold text-white">{{ title.name }} <span class="text-zinc-500">{{ title.year }}</span></h3>
       </div>
-      <button @click="review=false" class="text-2xl leading-none text-zinc-500 hover:text-white">×</button>
+      <button type="button" @click="review=false" aria-label="Kapat" class="flex h-8 w-8 items-center justify-center rounded-full text-xl leading-none text-zinc-400 transition hover:bg-purple-500/15 hover:text-white">×</button>
     </div>
     <form method="post" action="{% url 'review_create' title.slug %}" class="mt-5 space-y-4">
       {% csrf_token %}
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <label class="text-sm text-zinc-400">İzleme tarihi
-          <span class="mt-1 block w-44">{{ review_form.watched_on }}</span>
-        </label>
+        <div class="text-sm text-zinc-400"><p class="mb-1">İzleme tarihi</p>
+          <div class="w-64 max-w-full">{% include "partials/date_picker.html" with field=review_form.watched_on %}</div>
+        </div>
         <div class="text-right">
           <p class="mb-1 text-sm text-zinc-400">Puanın</p>
           {% include "partials/star_input.html" with name="rating" value=state.rating autosubmit=False size="h-8 w-8" listen=True %}
+          <p class="mt-1 text-xs text-zinc-500">Puan bu izlemenin bütün yorumlarında aynı olur. {% if review_form.can_rewatch %}"Tekrar izledim" seçersen yeni puan yalnız tekrar izlemene işlenir.{% endif %}</p>
         </div>
       </div>
       {{ review_form.text }}
-      <div class="flex flex-wrap gap-5 text-sm">
-        <label class="flex cursor-pointer items-center gap-2 text-zinc-300">{{ review_form.spoiler }} <span>⚠ Spoiler içeriyor</span></label>
-        <label class="flex cursor-pointer items-center gap-2 text-zinc-300">{{ review_form.rewatch }} <span>↻ Tekrar izledim</span></label>
+      <div class="flex flex-wrap gap-2.5">
+        {% include "partials/chip.html" with field=review_form.spoiler label="⚠ Spoiler içeriyor" pink=True %}
+        {% include "partials/chip.html" with field=review_form.rewatch label="Tekrar izledim" repeat=True off_hint="Önce ilk izlemeni ekle" %}
       </div>
+      {% if not review_form.can_rewatch %}<p class="text-xs text-zinc-500">Tekrar izleme, bu yapımı günlüğüne ilk kez ekledikten sonra seçilebilir.</p>{% endif %}
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" @click="review=false" class="btn-ghost">Vazgeç</button>
         <button class="btn-primary">Kaydet</button>

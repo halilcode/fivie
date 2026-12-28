@@ -3,7 +3,7 @@
 {% block title %}“{{ q }}” araması — fivie{% endblock %}
 {% block content %}
 <h1 class="text-3xl font-extrabold text-white">{% if q %}“{{ q }}” için sonuçlar{% else %}Ara{% endif %}</h1>
-<form class="mt-4 max-w-lg" method="get"><input name="q" value="{{ q }}" placeholder="Film, dizi, oyuncu, yönetmen, kullanıcı…" class="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-white focus:border-orange-500/50 focus:outline-none" autofocus></form>
+<form class="mt-4 max-w-lg" method="get"><input name="q" value="{{ q }}" placeholder="Film, dizi, oyuncu, yönetmen, kullanıcı…" class="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-white focus:border-purple-500/50 focus:outline-none" autofocus></form>
 {% if q %}
   {% if titles %}
     <h2 class="section-title mb-4 mt-10">Yapımlar</h2>

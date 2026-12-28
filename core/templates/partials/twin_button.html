@@ -1,0 +1,8 @@
+{# Menüdeki "İzleme İkizini Bul" düğmesi: dönen renkli kenar, akan arka plan, parlama (stiller fivie.css'te) #}
+<a href="{{ url }}" class="twin-fancy twin-nav{% if block %} twin-nav--block{% endif %}{% if request.path == url %} is-active{% endif %}"{% if request.path == url %} aria-current="page"{% endif %}>
+  <span class="twin-fancy-glow" aria-hidden="true"></span>
+  <span class="twin-fancy-ring" aria-hidden="true"></span>
+  <span class="twin-fancy-shine" aria-hidden="true"></span>
+  <svg class="twin-fancy-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="5.2"/><circle cx="15" cy="12" r="5.2"/></svg>
+  İzleme İkizini Bul
+</a>

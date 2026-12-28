@@ -2,5 +2,7 @@
 {% block title %}Kayıt ol — fivie{% endblock %}
 {% block heading %}fivie'ye katıl{% endblock %}
 {% block sub %}İzlediklerini kaydet, puanla, listeler oluştur.{% endblock %}
+{% block top %}{% include "registration/google_button.html" %}{% endblock %}
 {% block button %}Hesap oluştur{% endblock %}
-{% block switch %}Zaten üye misin? <a href="{% url 'login' %}" class="font-bold text-orange-300 hover:text-orange-200">Giriş yap</a>{% endblock %}
+{% block below_button %}<p class="text-center text-xs leading-relaxed text-zinc-500">Hesap oluşturarak <a href="{% url 'legal_terms' %}" target="_blank" class="font-semibold text-zinc-300 underline underline-offset-2 hover:text-white">Kullanım Koşulları</a>'nı kabul etmiş olursun. Kişisel verilerin <a href="{% url 'legal_kvkk' %}" target="_blank" class="font-semibold text-zinc-300 underline underline-offset-2 hover:text-white">KVKK Aydınlatma Metni</a>'nde anlatıldığı şekilde işlenir.</p>{% endblock %}
+{% block switch %}Zaten üye misin? <a href="{% url 'login' %}" class="font-bold text-purple-300 hover:text-purple-200">Giriş yap</a>{% endblock %}

@@ -2,7 +2,7 @@
 <div id="actions" class="card overflow-visible p-4" x-data x-init="$dispatch('rated', {{ state.rating|default:0 }})">
   {% if user.is_authenticated %}
     <div class="grid grid-cols-3 gap-2 text-xs font-bold">
-      <button hx-post="{% url 'toggle_watched' title.slug %}" hx-target="#actions" hx-swap="outerHTML"
+      <button {% if loss and state.watched %}type="button" @click="$refs.askUnwatch.showModal()" aria-haspopup="dialog"{% else %}hx-post="{% url 'toggle_watched' title.slug %}" hx-target="#actions" hx-swap="outerHTML"{% endif %}
               class="flex flex-col items-center gap-1.5 rounded-xl py-3 transition {% if state.watched %}bg-emerald-500/15 text-emerald-300{% else %}text-zinc-400 hover:bg-white/5 hover:text-white{% endif %}">
         <svg viewBox="0 0 24 24" class="h-7 w-7 {% if state.watched %}pop{% endif %}" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3" {% if state.watched %}fill="currentColor"{% endif %}/></svg>
         {% if state.watched %}İzledim{% else %}İzledim mi?{% endif %}
@@ -12,12 +12,21 @@
         <svg viewBox="0 0 24 24" class="h-7 w-7 {% if is_favorite %}pop fill-pink-500{% else %}fill-none{% endif %}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.3 3.3 5 6.7 5c2 0 3.5 1.1 5.3 3 1.8-1.9 3.3-3 5.3-3 3.4 0 5.6 3.3 4.2 6.7C19.5 16.4 12 21 12 21z"/></svg>
         Favori
       </button>
-      <button hx-post="{% url 'toggle_watchlist' title.slug %}" hx-target="#actions" hx-swap="outerHTML"
+      <button {% if loss and not in_watchlist %}type="button" @click="$refs.askWatchlist.showModal()" aria-haspopup="dialog"{% else %}hx-post="{% url 'toggle_watchlist' title.slug %}" hx-target="#actions" hx-swap="outerHTML"{% endif %}
               class="flex flex-col items-center gap-1.5 rounded-xl py-3 transition {% if in_watchlist %}bg-sky-500/15 text-sky-300{% else %}text-zinc-400 hover:bg-white/5 hover:text-white{% endif %}">
         <svg viewBox="0 0 24 24" class="h-7 w-7 {% if in_watchlist %}pop{% endif %}" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         {% if in_watchlist %}Listemde{% else %}İzleyeceğim{% endif %}
       </button>
     </div>
+
+    {% if loss and state.watched %}
+      {% url 'toggle_watched' title.slug as unwatch_url %}
+      {% include "partials/loss_dialog.html" with ref="askUnwatch" heading="İzledim işareti kaldırılsın mı?" doing="İzledim işaretini kaldırırsan" url=unwatch_url confirm_label="Sil ve işareti kaldır" %}
+    {% endif %}
+    {% if loss and not in_watchlist %}
+      {% url 'toggle_watchlist' title.slug as watchlist_url %}
+      {% include "partials/loss_dialog.html" with ref="askWatchlist" heading="İzleyeceğim'e alınsın mı?" doing="İzleyeceğim'e alırsan" url=watchlist_url confirm_label="Sil ve İzleyeceğim'e al" %}
+    {% endif %}
 
     <div class="mt-3 border-t border-white/5 pt-4 text-center">
       <p class="mb-1 text-[11px] font-bold uppercase tracking-[.2em] text-zinc-500">{% if state.rating %}Puanın{% else %}Puan ver{% endif %}</p>
@@ -35,13 +44,13 @@
           {% for l in my_lists %}
             <button hx-post="{% url 'list_add' l.pk %}" hx-vals='{"title": "{{ title.slug }}"}' hx-target="#actions" hx-swap="outerHTML"
                     class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left hover:bg-white/5">
-              <span class="flex h-5 w-5 items-center justify-center rounded-md border {% if l.has_title %}border-orange-500 bg-orange-500 text-white{% else %}border-white/20{% endif %}">{% if l.has_title %}✓{% endif %}</span>
+              <span class="flex h-5 w-5 items-center justify-center rounded-md border {% if l.has_title %}border-purple-500 bg-purple-500 text-white{% else %}border-white/20{% endif %}">{% if l.has_title %}✓{% endif %}</span>
               <span class="truncate">{{ l.name }}</span>
             </button>
           {% empty %}
             <p class="px-3 py-2 text-zinc-500">Henüz bir listen yok.</p>
           {% endfor %}
-          <a href="{% url 'list_create' %}?ekle={{ title.slug }}" class="mt-1 block rounded-xl px-3 py-2 font-bold text-orange-300 hover:bg-white/5">＋ Yeni liste oluştur</a>
+          <a href="{% url 'list_create' %}?ekle={{ title.slug }}" class="mt-1 block rounded-xl px-3 py-2 font-bold text-purple-300 hover:bg-white/5">＋ Yeni liste oluştur</a>
         </div>
       </div>
     </div>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load fivie %}
+{% block title %}{{ name }} — fivie{% endblock %}
+{% block og_title %}{{ name }} — fivie{% endblock %}
+{% block og_description %}{{ summary }}{% endblock %}
+{% block og_image_tags %}{% if share_title %}{% og_image share_title %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block content %}
+<header>
+  <p class="text-sm font-bold text-purple-300">{{ roles }}</p>
+  <h1 class="mt-1 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">{{ name }}</h1>
+  <p class="mt-2 text-zinc-400">
+    {{ summary }}
+  </p>
+  {% if namesakes %}<p class="mt-2 text-sm text-zinc-400">Aynı adı taşıyan başka kişiler de var. <a href="{% url 'person' %}?ad={{ name|urlencode }}" class="font-semibold text-purple-300 hover:text-white">Hepsini gör</a></p>{% endif %}
+</header>
+
+{% if directed %}
+<section class="mt-10">
+  <h2 class="section-title mb-4 text-xl">{{ directed_label }}</h2>
+  <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 sm:gap-4">
+    {% for t in directed %}<div>{% poster t %}<p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ t.name }}</p><p class="text-xs text-zinc-400">{{ t.year_label }}{% if t.is_series %} · Dizi{% endif %}{% if t.avg_rating %} · <span class="text-amber-300">★ {{ t.avg_rating|avg5 }}</span>{% endif %}</p></div>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if acted %}
+<section class="mt-12">
+  <h2 class="section-title mb-4 text-xl">Oynadığı yapımlar</h2>
+  <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 sm:gap-4">
+    {% for t in acted %}<div>{% poster t %}<p class="mt-2 line-clamp-1 text-sm font-semibold text-zinc-200">{{ t.name }}</p><p class="text-xs text-zinc-400">{{ t.year_label }}{% if t.is_series %} · Dizi{% endif %}{% if t.avg_rating %} · <span class="text-amber-300">★ {{ t.avg_rating|avg5 }}</span>{% endif %}</p></div>{% endfor %}
+  </div>
+</section>
+{% endif %}
+<p class="mt-12 text-sm text-zinc-400">Yalnızca fivie kataloğundaki yapımlar listelenir. Oyuncu bilgisi her yapımın ilk 6 oyuncusundan gelir.</p>
+{% endblock %}

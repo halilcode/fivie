@@ -4,7 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}fivie — Ne izledin?{% endblock %}</title>
-  <meta name="description" content="Film ve dizileri puanla, düşüncelerini yaz, listeler oluştur. Türkiye'nin film ve dizi topluluğu.">
+  <meta name="description" content="{% block description %}{{ site_description }}{% endblock %}">
+  {# Paylaşım önizlemesi (WhatsApp, Telegram, X, Discord…) #}
+  <meta property="og:site_name" content="fivie">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+  <meta property="og:url" content="{{ og_url }}">
+  <meta property="og:title" content="{% block og_title %}fivie — Ne izledin?{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{{ site_description }}{% endblock %}">
+  {% block og_image_tags %}{% og_image url=og_default_image %}{% endblock %}
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="{% static 'core/logo.svg' %}">
   <meta name="theme-color" content="#0b0b10">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,19 +23,23 @@
     tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'] } } } }
   </script>
   <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  <script src="{% asset 'core/datepicker.js' %}"></script>
+  <script src="{% asset 'core/mentions.js' %}"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
-  <link rel="stylesheet" href="{% static 'core/fivie.css' %}">
+  <link rel="stylesheet" href="{% asset 'core/fivie.css' %}">
+  {% block head %}{% endblock %}
 </head>
-<body class="min-h-full bg-[#0b0b10] text-zinc-300 antialiased selection:bg-orange-500/30"
+<body class="min-h-full bg-[#0b0b10] text-zinc-300 antialiased selection:bg-purple-500/30"
       hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <svg width="0" height="0" class="absolute" aria-hidden="true"><defs><linearGradient id="heart-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#c084fc"/></linearGradient></defs></svg>
 
-  <div class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(249,115,22,0.10),transparent)]"></div>
+  <div class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(168,85,247,0.10),transparent)]"></div>
 
   {# ---------- Üst menü ---------- #}
   <header x-data="{open:false}" class="sticky top-0 z-40 border-b border-white/5 bg-[#0b0b10]/80 backdrop-blur-xl">
     <div class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
       <a href="{% url 'home' %}" class="group flex shrink-0 items-center gap-1.5 text-2xl font-extrabold tracking-tight text-white" aria-label="fivie ana sayfa">
-        <span class="drop-shadow-[0_4px_14px_rgba(244,63,94,.45)] transition-transform duration-300 group-hover:-rotate-12">
+        <span class="drop-shadow-[0_4px_14px_rgba(168,85,247,.5)] transition-transform duration-300 group-hover:-rotate-12">
           {% include "partials/logo.html" with cls="h-8 w-8" uid="h" %}
         </span>
         fivie
@@ -35,15 +48,17 @@
       <nav class="ml-4 hidden items-center gap-1 text-sm font-semibold md:flex">
         {% url 'films' as u %}<a href="{{ u }}" class="nav-link {% if request.path == u %}is-active{% endif %}">Filmler</a>
         {% url 'series' as u %}<a href="{{ u }}" class="nav-link {% if request.path == u %}is-active{% endif %}">Diziler</a>
+        {% url 'anime' as u %}<a href="{{ u }}" class="nav-link {% if request.path == u %}is-active{% endif %}">Animeler</a>
         {% url 'lists' as u %}<a href="{{ u }}" class="nav-link {% if request.path == u %}is-active{% endif %}">Listeler</a>
+        {% url 'twin' as u %}{% include "partials/twin_button.html" with url=u %}
       </nav>
 
       <div class="relative ml-auto w-full max-w-xs" x-data="{show:false}" @click.outside="show=false">
         <form action="{% url 'search' %}" method="get">
           <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input type="search" name="q" value="{{ q|default:'' }}" placeholder="Film, dizi, kişi ara…" autocomplete="off"
-                 class="w-full rounded-full border border-white/10 bg-white/5 py-2 pl-9 pr-4 text-sm text-white placeholder-zinc-500 transition focus:border-orange-500/50 focus:bg-white/10 focus:outline-none"
-                 hx-get="{% url 'search' %}" hx-trigger="input changed delay:250ms, focus" hx-target="#quick-results"
+                 class="w-full rounded-full border border-white/10 bg-white/5 py-2 pl-9 pr-4 text-sm text-white placeholder-zinc-500 transition focus:border-purple-500/50 focus:bg-white/10 focus:outline-none"
+                 hx-get="{% url 'search' %}" hx-trigger="input[this.value.trim() !== ''] changed delay:250ms, focus[this.value.trim() !== '']" hx-sync="this:replace" hx-target="#quick-results"
                  @input="show=$event.target.value.length>0" @focus="show=$event.target.value.length>0">
         </form>
         <div id="quick-results" x-show="show" x-transition.opacity
@@ -52,7 +67,7 @@
 
       {% if user.is_authenticated %}
         <div class="relative hidden md:block" x-data="{m:false}" @click.outside="m=false">
-          <button @click="m=!m" class="flex items-center gap-2 rounded-full p-0.5 transition hover:ring-2 hover:ring-orange-500/50">
+          <button @click="m=!m" class="flex items-center gap-2 rounded-full p-0.5 transition hover:ring-2 hover:ring-purple-500/50">
             {% avatar user "h-9 w-9 text-sm" %}
           </button>
           <div x-show="m" x-transition x-cloak class="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#15151c] py-2 text-sm shadow-2xl">
@@ -79,8 +94,10 @@
     </div>
 
     <nav x-show="open" x-transition x-cloak class="border-t border-white/5 px-4 py-3 text-sm font-semibold md:hidden">
+      {% url 'twin' as u %}{% include "partials/twin_button.html" with url=u block=True %}
       <a class="menu-link" href="{% url 'films' %}">Filmler</a>
       <a class="menu-link" href="{% url 'series' %}">Diziler</a>
+      <a class="menu-link" href="{% url 'anime' %}">Animeler</a>
       <a class="menu-link" href="{% url 'lists' %}">Listeler</a>
       {% if user.is_authenticated %}
         <a class="menu-link" href="{% url 'profile' user.username %}">Profilim</a>
@@ -88,18 +105,24 @@
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="menu-link w-full text-left text-pink-400">Çıkış yap</button></form>
       {% else %}
         <a class="menu-link" href="{% url 'login' %}">Giriş</a>
-        <a class="menu-link text-orange-400" href="{% url 'signup' %}">Kayıt ol</a>
+        <a class="menu-link text-purple-400" href="{% url 'signup' %}">Kayıt ol</a>
       {% endif %}
     </nav>
   </header>
 
-  <main class="mx-auto max-w-7xl px-4 pb-24 pt-6">
+  <main class="{% block main_class %}mx-auto max-w-7xl px-4 pb-24 pt-6{% endblock %}">
     {% block content %}{% endblock %}
   </main>
 
   <footer class="border-t border-white/5 py-10 text-center text-sm text-zinc-500">
     <p class="flex items-center justify-center gap-1.5">{% include "partials/logo.html" with cls="h-5 w-5" uid="f" %}<span class="font-bold text-zinc-300">fivie</span> · izle, puanla, paylaş. Türkçe film ve dizi topluluğu.</p>
-    <p class="mt-2"><a href="{% url 'about' %}" class="text-zinc-400 transition hover:text-white">Hakkında</a></p>
+    <nav class="mx-auto mt-3 flex max-w-xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-4 text-[13px]" aria-label="Site bilgileri">
+      <a href="{% url 'about' %}" class="text-zinc-400 transition hover:text-white">Hakkında</a>
+      <a href="{% url 'legal_terms' %}" class="text-zinc-400 transition hover:text-white">Kullanım Koşulları</a>
+      <a href="{% url 'legal_privacy' %}" class="text-zinc-400 transition hover:text-white">Gizlilik Politikası</a>
+      <a href="{% url 'legal_kvkk' %}" class="text-zinc-400 transition hover:text-white">KVKK Aydınlatma Metni</a>
+      <a href="{% url 'legal_cookies' %}" class="text-zinc-400 transition hover:text-white">Çerez Politikası</a>
+    </nav>
     <div class="mx-auto mt-4 flex max-w-xl flex-col items-center gap-2 px-4 text-xs text-zinc-600 sm:flex-row sm:text-left">
       <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="shrink-0" aria-label="The Movie Database (TMDB)">
         <img src="{{ tmdb_logo_short }}" alt="The Movie Database (TMDB)" class="h-2.5 w-auto" loading="lazy">
@@ -117,7 +140,7 @@
       <div x-show="t.show" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="translate-y-4 opacity-0"
            x-transition:leave="transition ease-in duration-200" x-transition:leave-end="opacity-0"
            class="pointer-events-auto rounded-2xl border border-white/10 bg-[#1b1b24]/95 px-4 py-3 text-sm font-semibold text-white shadow-2xl backdrop-blur"
-           :class="t.error ? 'border-pink-500/40' : 'border-orange-500/30'" x-text="t.text"></div>
+           :class="t.error ? 'border-pink-500/40' : 'border-purple-500/30'" x-text="t.text"></div>
     </template>
   </div>
 
@@ -133,6 +156,29 @@
         }
       }
     }
+
+    // Çift tıklama ya da tıklama + Enter bir formu iki kez göndermesin (yorum iki kez kaydolmasın)
+    document.addEventListener('submit', (e) => {
+      const f = e.target;
+      if (e.defaultPrevented || f.method.toLowerCase() !== 'post' || f.hasAttribute('hx-post')) return;
+      if (f.dataset.sent) { e.preventDefault(); return; }
+      f.dataset.sent = '1';
+      f.querySelectorAll('button:not([type=button])').forEach((b) => {
+        b.setAttribute('aria-disabled', 'true');
+        b.classList.add('opacity-60', 'pointer-events-none');
+      });
+    });
+    // Geri tuşuyla dönülen sayfada formlar yeniden gönderilebilsin
+    addEventListener('pageshow', (e) => {
+      if (!e.persisted) return;
+      document.querySelectorAll('form[data-sent]').forEach((f) => {
+        delete f.dataset.sent;
+        f.querySelectorAll('[aria-disabled]').forEach((b) => {
+          b.removeAttribute('aria-disabled');
+          b.classList.remove('opacity-60', 'pointer-events-none');
+        });
+      });
+    });
   </script>
   {% block scripts %}{% endblock %}
 </body>

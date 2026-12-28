@@ -1,0 +1,273 @@
+/* İzleme İkizini Bul sayfası (core/twin.html, efektler twin.js). Menüdeki hareketli düğme fivie.css'te. */
+
+.twin {
+  --twin-h: max(600px, calc(100svh - 4rem));
+  position: relative; isolation: isolate; height: var(--twin-h); overflow: hidden; color: #e4e4e7;
+  background:
+    radial-gradient(60% 55% at 50% 42%, rgba(91,33,182,.30), transparent 70%),
+    radial-gradient(35% 35% at 88% 8%, rgba(219,39,119,.14), transparent 70%),
+    radial-gradient(40% 40% at 8% 92%, rgba(8,145,178,.10), transparent 70%),
+    #07060c;
+}
+.twin[data-stage="found"] { height: auto; min-height: var(--twin-h); }
+.twin-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.twin-fx--front { z-index: 20; }
+.twin-flash { position: absolute; inset: 0; z-index: 30; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, #fff 0%, rgba(251,207,232,.9) 30%, rgba(168,85,247,.45) 65%, rgba(7,6,12,0) 100%); }
+.twin-scene { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem 1rem; }
+.twin-scene[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- giriş */
+.twin-intro { text-align: center; }
+.twin-emblem { width: 190px; height: 130px; margin-bottom: .25rem; }
+.twin-kicker { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .85rem; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); font-size: .75rem; font-weight: 700; color: #e9d5ff; }
+.twin-kicker span { width: 6px; height: 6px; border-radius: 50%; background: #ec4899; box-shadow: 0 0 10px #ec4899; animation: twin-blink 1.6s ease-in-out infinite; }
+.twin-title { margin-top: 1rem; font-size: clamp(2.6rem, 8vw, 5.6rem); font-weight: 800; line-height: .98; letter-spacing: -.045em;
+  background: linear-gradient(100deg, #fff 0%, #f5d0fe 25%, #f472b6 45%, #c084fc 60%, #fff 80%, #fff 100%); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: twin-sheen 7s linear infinite;
+  padding-block: .14em .08em; margin-top: .75rem; }
+.twin-lead { max-width: 36rem; margin-top: 1.1rem; font-size: clamp(1rem, 2.2vw, 1.15rem); line-height: 1.6; color: #a1a1aa; }
+.twin-need { max-width: 30rem; margin-top: 1.5rem; padding: .9rem 1.2rem; border-radius: 1rem; border: 1px solid rgba(244,114,182,.25);
+  background: rgba(244,114,182,.08); color: #fbcfe8; font-size: .92rem; line-height: 1.5; }
+.twin-need b { color: #fff; }
+.twin-note { margin-top: 1rem; font-size: .85rem; color: #71717a; }
+.twin-note a { color: #e9d5ff; text-decoration: underline; text-decoration-color: rgba(233,213,255,.3); text-underline-offset: 3px; }
+.twin-cta { --twin-border: 2px; --twin-glow: .55; --twin-blur: 22px;
+  --twin-fill: linear-gradient(110deg, #6d28d9, #be185d 25%, #7e22ce 50%, #be185d 75%, #6d28d9);
+  margin-top: 2rem; padding: 1.05rem 2.4rem; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em; cursor: pointer; }
+.twin-cta--sm { margin-top: 0; padding: .9rem 1.6rem; font-size: .95rem; }
+.twin-cta svg { width: 1.1em; height: 1.1em; }
+@keyframes twin-blink { 50% { opacity: .35; } }
+@keyframes twin-sheen { to { background-position: -200% 0; } }
+
+/* ---------------------------------------------------------------- seçim */
+.twin-rain { position: absolute; inset: 0; z-index: 0; overflow: hidden; opacity: 0; transition: opacity 1.2s ease; pointer-events: none; transform-origin: 50% 50%; }
+.twin-rain.is-on { opacity: 1; }
+.twin-rain[hidden] { display: none; }
+.twin-rain-tilt { position: absolute; left: 50%; top: 50%; width: 170%; height: 190%; display: flex; justify-content: center; align-items: flex-start;
+  gap: var(--gap, 16px); transform: translate(-50%, -50%) perspective(1200px) rotateX(24deg) rotateZ(-11deg); }
+.twin-rain-col { flex: none; width: var(--col, 108px); display: flex; flex-direction: column; gap: var(--gap, 16px); will-change: transform; }
+.twin-rain-col img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; opacity: .62; background: #1a1625;
+  box-shadow: 0 14px 30px -10px rgba(0,0,0,.8); }
+.twin-rain::after { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(85% 75% at 50% 50%, rgba(7,6,12,.22), rgba(7,6,12,.8) 90%), linear-gradient(180deg, #07060c, transparent 9%, transparent 91%, #07060c); }
+
+.twin-pick { padding: clamp(.6rem, 2.4vw, 1.5rem); }
+.twin-panel { position: relative; width: min(100%, 64rem); height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 1.75rem; border: 1px solid rgba(255,255,255,.09);
+  background: linear-gradient(180deg, rgba(22,18,36,.8), rgba(12,10,20,.86));
+  box-shadow: 0 40px 120px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07); }
+.twin-panel::before { content: ""; position: absolute; left: 12%; right: 12%; top: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(240,171,252,.8), rgba(103,232,249,.7), transparent); }
+.twin-pick-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1.3rem 1.5rem .8rem; }
+.twin-pick-title { font-size: clamp(1.3rem, 3vw, 1.9rem); font-weight: 800; letter-spacing: -.03em; color: #fff; line-height: 1.15; }
+.twin-pick-sub { margin-top: .3rem; font-size: .88rem; color: #a1a1aa; }
+.twin-count { display: flex; align-items: baseline; flex: none; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.twin-count b { display: inline-block; font-size: clamp(2rem, 5vw, 2.8rem);
+  background: linear-gradient(135deg, #f0abfc, #f472b6 50%, #fb923c); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.twin-count span { margin-left: .15rem; font-size: 1.1rem; color: #52525b; }
+.twin-meter { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 1.5rem; }
+.twin-meter i { position: relative; height: 4px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.08); }
+.twin-meter i::after { content: ""; position: absolute; inset: 0; transform: scaleX(0); transform-origin: left;
+  background: linear-gradient(90deg, #a855f7, #ec4899, #fb923c); transition: transform .5s cubic-bezier(.3,1.4,.5,1); }
+.twin-meter i.is-on::after { transform: scaleX(1); }
+.twin-search { position: relative; display: block; margin: .9rem 1.5rem .4rem; }
+.twin-search svg { position: absolute; left: .9rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: #71717a; pointer-events: none; }
+.twin-search input { width: 100%; padding: .6rem 1rem .6rem 2.4rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.1);
+  background: rgba(255,255,255,.04); font-size: .9rem; color: #fff; outline: none; transition: border-color .2s, background .2s; }
+.twin-search input::placeholder { color: #71717a; }
+.twin-search input:focus { border-color: rgba(192,132,252,.6); background: rgba(255,255,255,.07); }
+.twin-grid { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; padding: .8rem 1.5rem 1.4rem;
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.twin-empty { padding: 2rem 1rem; text-align: center; color: #71717a; font-size: .9rem; }
+.twin-tile { position: relative; display: flex; flex-direction: column; gap: .4rem; min-width: 0; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; animation: twin-tile-in .55s cubic-bezier(.2,.9,.3,1.25) both; animation-delay: calc(var(--i) * 22ms + 120ms); }
+.twin-tile[hidden] { display: none; }
+.twin-tile-art { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 14px;
+  background: linear-gradient(160deg, hsl(var(--h) 45% 26%), hsl(calc(var(--h) + 40) 50% 14%));
+  box-shadow: 0 10px 24px -12px rgba(0,0,0,.9), inset 0 0 0 1px rgba(255,255,255,.08);
+  transition: transform .4s cubic-bezier(.3,1.6,.5,1), box-shadow .3s, filter .3s, opacity .3s; }
+.twin-tile-art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+.twin-tile-ph { position: absolute; inset: 0; display: grid; place-items: center; padding: .5rem; text-align: center; font-size: .75rem; font-weight: 700; color: rgba(255,255,255,.8); }
+.twin-tile:hover .twin-tile-art { transform: translateY(-4px); box-shadow: 0 18px 30px -14px rgba(168,85,247,.65), inset 0 0 0 1px rgba(255,255,255,.2); }
+.twin-tile:hover .twin-tile-art img { transform: scale(1.06); }
+.twin-tile:focus-visible { outline: none; }
+.twin-tile:focus-visible .twin-tile-art { box-shadow: 0 0 0 2px #0b0b10, 0 0 0 4px #c084fc; }
+.twin-tile-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .78rem; font-weight: 700; line-height: 1.25; color: #e4e4e7; }
+.twin-tile-meta { margin-top: -.3rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .7rem; color: #71717a; }
+.twin-tile-badge { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
+  font-size: .85rem; font-weight: 800; color: #fff; background: linear-gradient(135deg, #a855f7, #ec4899);
+  box-shadow: 0 6px 16px -4px rgba(236,72,153,.9), 0 0 0 2px rgba(255,255,255,.92); transform: scale(0) rotate(-120deg);
+  transition: transform .5s cubic-bezier(.3,1.8,.5,1); }
+.twin-tile.is-picked .twin-tile-badge { transform: none; }
+.twin-tile.is-picked .twin-tile-art { transform: scale(.94); box-shadow: 0 0 0 2px #0b0b10, 0 0 0 4px #e879f9, 0 18px 40px -10px rgba(236,72,153,.8); }
+.twin-tile.is-picked .twin-tile-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(168,85,247,.5)); }
+.twin-grid.is-full .twin-tile:not(.is-picked) { cursor: not-allowed; }
+.twin-grid.is-full .twin-tile:not(.is-picked) .twin-tile-art { opacity: .32; filter: grayscale(.7); transform: none; }
+@keyframes twin-tile-in { from { opacity: 0; transform: translateY(22px) scale(.9); } }
+
+.twin-tray { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.25rem;
+  border-top: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.025); }
+.twin-hint { position: absolute; left: 50%; bottom: calc(100% + .6rem); z-index: 3; width: max-content; max-width: 90%; padding: .5rem .9rem;
+  border-radius: 999px; background: #1f1530; border: 1px solid rgba(244,114,182,.35); color: #fbcfe8; font-size: .8rem; font-weight: 600;
+  transform: translate(-50%, 6px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; text-align: center; }
+.twin-hint.is-on { opacity: 1; transform: translate(-50%, 0); }
+.twin-slots { display: flex; gap: .55rem; }
+.twin-slot { position: relative; display: grid; place-items: center; width: 46px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px;
+  border: 1.5px dashed rgba(255,255,255,.18); color: rgba(255,255,255,.3); font-size: .8rem; font-weight: 800;
+  background: linear-gradient(160deg, hsl(var(--h, 270) 45% 26% / .0), transparent); transition: border-color .3s, box-shadow .3s; }
+.twin-slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.twin-slot.is-incoming { border-color: rgba(232,121,249,.75); box-shadow: inset 0 0 22px rgba(232,121,249,.45); }
+.twin-slot.is-filled { border-style: solid; border-color: rgba(232,121,249,.9); box-shadow: 0 0 18px -2px rgba(236,72,153,.65); cursor: pointer;
+  background: linear-gradient(160deg, hsl(var(--h, 270) 45% 26%), hsl(calc(var(--h, 270) + 40) 50% 14%)); }
+.twin-slot.is-filled img[src] { opacity: 1; }
+.twin-slot.is-filled::after { content: "×"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10,8,18,.65);
+  color: #fff; font-size: 1.3rem; opacity: 0; transition: opacity .2s; }
+.twin-slot.is-filled:hover::after, .twin-slot.is-filled:focus-visible::after { opacity: 1; }
+.twin-go { --twin-border: 2px; --twin-glow: .6; --twin-blur: 16px;
+  --twin-fill: linear-gradient(110deg, #6d28d9, #be185d 25%, #7e22ce 50%, #be185d 75%, #6d28d9);
+  flex: none; padding: .9rem 1.6rem; font-size: .95rem; font-weight: 800; cursor: pointer; }
+.twin-go:disabled { color: #71717a; cursor: default; transform: none; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.twin-go:disabled .twin-fancy-ring, .twin-go:disabled .twin-fancy-glow, .twin-go:disabled .twin-fancy-shine { opacity: 0; }
+.twin-go .twin-fancy-ring, .twin-go .twin-fancy-shine, .twin-go .twin-fancy-glow { transition: opacity .4s; }
+.twin-go.is-ready { animation: twin-ready 1.8s ease-in-out infinite; }
+@keyframes twin-ready { 50% { transform: scale(1.045); } }
+
+.twin-fly { position: fixed; z-index: 60; overflow: hidden; border-radius: 12px; pointer-events: none; will-change: transform;
+  background: linear-gradient(160deg, hsl(var(--h) 45% 26%), hsl(calc(var(--h) + 40) 50% 14%));
+  box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 0 34px rgba(236,72,153,.75), 0 20px 40px -10px rgba(0,0,0,.8); }
+.twin-fly img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------------------------------------------------------------- kara delik */
+.twin[data-stage="hole"] .twin-pick { animation: twin-leave .45s cubic-bezier(.5,0,.9,.4) forwards; pointer-events: none; }
+@keyframes twin-leave { to { opacity: 0; transform: scale(.94); } }
+.twin-proj { position: absolute; left: 0; top: 0; z-index: 15; overflow: hidden; border-radius: 10px; pointer-events: none; will-change: transform, opacity, filter;
+  background: linear-gradient(160deg, hsl(var(--h) 45% 26%), hsl(calc(var(--h) + 40) 50% 14%));
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.75), 0 0 30px rgba(236,72,153,.85), 0 0 70px rgba(168,85,247,.6); }
+.twin-proj img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------------------------------------------------------------- tarama */
+.twin-scan { justify-content: space-between; gap: 1rem; padding: clamp(1.25rem, 5vh, 3rem) 1rem clamp(1.25rem, 5vh, 2.5rem); pointer-events: none; }
+.twin-scan-head { position: relative; z-index: 2; text-align: center; }
+.twin-scan-title { font-size: clamp(1.9rem, 5.5vw, 3.5rem); font-weight: 800; line-height: 1.05; letter-spacing: -.035em;
+  background: linear-gradient(90deg, #d8b4fe 0%, #d8b4fe 41%, #fff 46%, #67e8f9 50%, #fff 54%, #d8b4fe 59%, #d8b4fe 100%); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: twin-scanline 2.4s cubic-bezier(.6,0,.4,1) infinite; padding-block: .1em .12em; }
+.twin-dots { display: inline-block; width: 0; overflow: hidden; vertical-align: bottom; animation: twin-dots 1.4s steps(4, end) infinite; }
+.twin-scan-status { min-height: 1.3em; margin-top: 1rem; font: 600 .78rem/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .16em; text-transform: uppercase; color: #67e8f9; text-shadow: 0 0 12px rgba(103,232,249,.6); }
+.twin-globe-slot { flex: 1; width: 100%; min-height: 0; }
+.twin-progress { width: min(26rem, 80%); height: 3px; overflow: hidden; border-radius: 9px; background: rgba(255,255,255,.08); }
+.twin-progress i { display: block; height: 100%; transform: scaleX(0); transform-origin: left;
+  background: linear-gradient(90deg, #22d3ee, #a855f7, #ec4899); box-shadow: 0 0 14px #a855f7; }
+.twin-error { position: absolute; left: 50%; top: 50%; z-index: 4; width: min(26rem, 90%); transform: translate(-50%, -50%); padding: 1.5rem;
+  border-radius: 1.25rem; border: 1px solid rgba(244,114,182,.3); background: rgba(20,14,30,.92); text-align: center; color: #fbcfe8; pointer-events: auto; }
+.twin-error .twin-ghost { margin-top: 1rem; }
+.twin-scan.is-failed .twin-dots { display: none; }
+@keyframes twin-scanline { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@keyframes twin-dots { to { width: 1.1em; } }
+
+/* ---------------------------------------------------------------- ikiz bulundu */
+.twin-found { position: relative; inset: auto; min-height: var(--twin-h); justify-content: flex-start; padding: clamp(2rem, 6vh, 3.5rem) 1rem 4rem; }
+.twin-found-wrap { width: min(100%, 68rem); }
+.twin-found-hero { display: grid; gap: 1.25rem; align-items: center; }
+.twin-found-kicker { font: 700 .75rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .22em; text-transform: uppercase;
+  color: #67e8f9; text-shadow: 0 0 12px rgba(103,232,249,.6); animation: twin-pop-in .5s .1s both; }
+.twin-found-title { margin-top: .8rem; font-size: clamp(2.5rem, 7vw, 4.8rem); font-weight: 800; line-height: 1; letter-spacing: -.045em; color: #fff; perspective: 600px; }
+.twin-found-title .w { display: inline-block; white-space: nowrap; }
+.twin-found-title .ch { display: inline-block; text-shadow: 0 0 30px rgba(236,72,153,.45); animation: twin-letter .8s cubic-bezier(.2,.9,.3,1.3) both;
+  animation-delay: calc(var(--i) * 40ms + 200ms); }
+@keyframes twin-letter { from { opacity: 0; transform: translateY(.55em) rotateX(-90deg) scale(.6); } }
+.twin-place { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 1rem; margin-top: 1.6rem; padding: 1rem 1.3rem 1rem 1rem;
+  border-radius: 1.25rem; border: 1px solid rgba(255,255,255,.1); background: linear-gradient(135deg, rgba(168,85,247,.18), rgba(236,72,153,.08));
+  box-shadow: 0 24px 60px -30px rgba(236,72,153,.7); animation: twin-pop-in .7s 1s cubic-bezier(.3,1.5,.5,1) both; }
+.twin-place-pin { display: grid; flex: none; place-items: center; width: 3rem; height: 3rem; border-radius: 1rem; color: #fff;
+  background: linear-gradient(135deg, #ec4899, #a855f7); box-shadow: 0 10px 26px -6px rgba(236,72,153,.85); }
+.twin-place-pin svg { width: 1.5rem; height: 1.5rem; }
+.twin-place b { display: block; font-size: clamp(1.5rem, 3.6vw, 2.1rem); font-weight: 800; line-height: 1.05; letter-spacing: -.03em; color: #fff; }
+.twin-place [data-il] { display: block; margin-top: .25rem; font-size: 1rem; font-weight: 700; color: #f0abfc; }
+.twin-map-wrap { position: relative; padding: .5rem; animation: twin-pop-in .8s .35s both; }
+.twin-map { position: relative; width: 100%; }
+.twin-map canvas { display: block; width: 100%; height: 100%; }
+.tm-mark { position: absolute; width: 0; height: 0; }
+.tm-mark > * { position: absolute; }
+.tm-halo { left: -70px; top: -70px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(244,114,182,.6), rgba(244,114,182,0) 70%);
+  animation: twin-fade-in 1s 1s both; }
+.tm-ripple { left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #f472b6; opacity: 0; will-change: transform, opacity;
+  animation: twin-ripple 2.2s 1.5s ease-out infinite; }
+.tm-ripple + .tm-ripple { animation-delay: 2.6s; }
+.tm-pin { left: -15px; bottom: 0; width: 30px; height: 42px; overflow: visible; transform-origin: 50% 100%; animation: twin-pin-drop .9s .8s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes twin-pin-drop { from { opacity: 0; transform: translateY(-70px) scale(.6); } 40% { opacity: 1; } }
+@keyframes twin-ripple { from { opacity: 1; transform: scale(.1); } to { opacity: 0; transform: scale(1); } }
+@keyframes twin-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes twin-pop-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+
+.twin-recs { max-width: 56rem; margin: clamp(2rem, 6vh, 3.25rem) auto 0; }
+.twin-recs-head { text-align: center; animation: twin-pop-in .6s 1.35s both; }
+.twin-recs-head h3 { font-size: clamp(1.35rem, 3vw, 1.8rem); font-weight: 800; letter-spacing: -.03em; color: #fff; }
+.twin-recs-head p { margin-top: .25rem; font-size: .9rem; color: #a1a1aa; }
+.twin-rec-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.7rem, 2.5vw, 1.6rem); margin-top: 1.3rem; perspective: 1400px; }
+.twin-rec { min-width: 0; animation: twin-card-in 1s cubic-bezier(.2,.9,.25,1.15) both; animation-delay: calc(1.5s + var(--i) * .17s); }
+@keyframes twin-card-in { from { opacity: 0; transform: translateY(70px) rotateX(-40deg) scale(.85); } }
+.twin-rec-art { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 1.1rem;
+  background: linear-gradient(160deg, hsl(var(--h) 45% 26%), hsl(calc(var(--h) + 40) 50% 14%));
+  box-shadow: 0 30px 60px -25px rgba(0,0,0,.95), 0 0 0 1px rgba(255,255,255,.1);
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+.twin-rec-art.is-tilting { transition: transform .08s linear, box-shadow .3s; }
+.twin-rec-art:hover { box-shadow: 0 34px 70px -20px rgba(168,85,247,.75), 0 0 0 1px rgba(255,255,255,.25); }
+.twin-rec-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.twin-rec-ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; font-weight: 800; color: rgba(255,255,255,.85); }
+.twin-rec-glare { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; pointer-events: none; mix-blend-mode: soft-light;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.75), transparent 55%); }
+.twin-rec-art:hover .twin-rec-glare { opacity: 1; }
+.twin-rec-rank { position: absolute; left: .6rem; top: .6rem; padding: .2rem .55rem; border-radius: 999px; font-size: .72rem; font-weight: 800; color: #fff;
+  background: rgba(10,8,18,.7); border: 1px solid rgba(255,255,255,.2); }
+.twin-rec-why { position: absolute; left: .55rem; bottom: .55rem; display: flex; max-width: calc(100% - 1.1rem); align-items: center; gap: .45rem;
+  padding: .25rem .65rem .25rem .25rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); background: rgba(10,8,18,.74);
+  font-size: .72rem; font-weight: 700; color: #f5d0fe;
+  animation: twin-pop-in .6s cubic-bezier(.3,1.5,.5,1) both; animation-delay: calc(2.2s + var(--i) * .17s); }
+.twin-rec-why img { width: 1.3rem; height: 1.95rem; flex: none; object-fit: cover; border-radius: .3rem; box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+.twin-rec-why span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.twin-rec-name { display: -webkit-box; margin-top: .85rem; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  font-size: clamp(.85rem, 2vw, 1.05rem); font-weight: 800; line-height: 1.22; color: #fff; }
+.twin-rec-name:hover { color: #f0abfc; }
+.twin-rec-meta { margin-top: .3rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .75rem; color: #a1a1aa; }
+.twin-save { display: inline-flex; align-items: center; gap: .4rem; margin-top: .75rem; padding: .5rem .95rem; border-radius: 999px;
+  border: 1px solid rgba(192,132,252,.32); background: rgba(168,85,247,.14); font-size: .8rem; font-weight: 700; color: #e9d5ff;
+  transition: background .25s, color .25s, box-shadow .25s, transform .3s cubic-bezier(.3,1.7,.5,1); }
+.twin-save:hover { background: rgba(168,85,247,.26); color: #fff; }
+.twin-save:active { transform: scale(.94); }
+.twin-save svg { width: 1rem; height: 1rem; flex: none; }
+.twin-save.is-saved { border-color: transparent; color: #fff; background: linear-gradient(135deg, #a855f7, #ec4899); box-shadow: 0 8px 22px -8px rgba(236,72,153,.85); }
+.twin-save.is-saved svg path { fill: currentColor; }
+.twin-save.is-busy { opacity: .6; pointer-events: none; }
+.twin-recs-empty { grid-column: 1 / -1; padding: 1.5rem; border-radius: 1rem; background: rgba(255,255,255,.04); text-align: center; color: #a1a1aa; }
+.twin-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .9rem 1.2rem; margin-top: 2.2rem; animation: twin-pop-in .7s 2.1s both; }
+.twin-actions .twin-cta[disabled] { cursor: default; }
+.twin-ghost { padding: .85rem 1.4rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04);
+  font-weight: 700; color: #d4d4d8; transition: background .2s, color .2s; }
+.twin-ghost:hover { background: rgba(255,255,255,.09); color: #fff; }
+
+@media (min-width: 900px) {
+  .twin-found-hero { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 2rem; }
+}
+@media (max-width: 640px) {
+  .twin-emblem { width: 160px; height: 110px; }
+  .twin-pick-head { padding: 1rem 1rem .6rem; }
+  .twin-meter, .twin-grid { padding-left: 1rem; padding-right: 1rem; }
+  .twin-search { margin-left: 1rem; margin-right: 1rem; }
+  .twin-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; }
+  .twin-tray { flex-direction: column; align-items: stretch; gap: .75rem; padding: .8rem 1rem 1rem; }
+  .twin-slots { justify-content: center; }
+  .twin-slot { width: 42px; }
+  .twin-go { width: 100%; }
+  .twin-place { padding: .8rem 1rem .8rem .8rem; }
+  .twin-save { width: 100%; justify-content: center; gap: .3rem; padding: .45rem .4rem; font-size: .72rem; }
+  .twin-rec-rank { left: .4rem; top: .4rem; }
+  .twin-rec-why { left: .4rem; bottom: .4rem; padding: .2rem; }
+  .twin-rec-why span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .twin *, .twin *::before, .twin *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

@@ -3,15 +3,19 @@
 {% block content %}
 <div class="mx-auto max-w-xl">
   <h1 class="text-2xl font-extrabold text-white">Kaydı düzenle · {{ title.name }}</h1>
-  <form method="post" class="card mt-6 space-y-4 p-6">
+  <form method="post" class="dialog-purple mt-6 space-y-4 rounded-3xl p-6">
     {% csrf_token %}
-    <label class="block text-sm text-zinc-400">İzleme tarihi <span class="mt-1 block w-44">{{ form.watched_on }}</span></label>
+    <div class="text-sm text-zinc-400"><p class="mb-1">İzleme tarihi</p>
+      <div class="w-64 max-w-full">{% include "partials/date_picker.html" with field=form.watched_on %}</div>
+      {% if form.watched_on.errors %}<p class="mt-1 text-xs text-pink-300">{{ form.watched_on.errors|join:" " }}</p>{% endif %}
+    </div>
     <div><p class="mb-1 text-sm text-zinc-400">Puan</p>{% include "partials/star_input.html" with name="rating" value=review.rating autosubmit=False %}</div>
     {{ form.text }}
-    <div class="flex gap-5 text-sm">
-      <label class="flex items-center gap-2">{{ form.spoiler }} ⚠ Spoiler içeriyor</label>
-      <label class="flex items-center gap-2">{{ form.rewatch }} ↻ Tekrar izledim</label>
+    <div class="flex flex-wrap gap-2.5">
+      {% include "partials/chip.html" with field=form.spoiler label="⚠ Spoiler içeriyor" pink=True %}
+      {% include "partials/chip.html" with field=form.rewatch label="Tekrar izledim" repeat=True off_hint="Bu, bu yapımın ilk izlemesi" %}
     </div>
+    {% if not form.can_rewatch %}<p class="text-xs text-zinc-500">Bu kayıt bu yapımın ilk izlemen; tekrar izleme olarak işaretlenemez.</p>{% endif %}
     <div class="flex justify-end gap-2"><a href="{{ review.get_absolute_url }}" class="btn-ghost">Vazgeç</a><button class="btn-primary">Kaydet</button></div>
   </form>
 </div>

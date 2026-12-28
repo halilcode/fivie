@@ -1,6 +1,6 @@
-{# Yatay kaydırılan afiş şeridi. Parametreler: items, rank (bool) #}
+{# Yatay kaydırılan afiş şeridi. Parametreler: items, rank (bool), scrollbar (bool: altta ince kaydırma çubuğu) #}
 {% load fivie %}
-<div class="no-scrollbar -mx-4 flex snap-x scroll-px-4 overflow-x-auto px-4 pb-2 {% if rank %}gap-2 sm:gap-4{% else %}gap-3 sm:gap-4{% endif %}">
+<div class="{% if scrollbar %}thin-scrollbar pb-4{% else %}no-scrollbar pb-2{% endif %} -mx-4 flex snap-x scroll-px-4 overflow-x-auto px-4 {% if rank %}gap-2 sm:gap-4{% else %}gap-3 sm:gap-4{% endif %}">
   {% for t in items %}
     <div class="group/rank flex shrink-0 snap-start">
       {% if rank %}

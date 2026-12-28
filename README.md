@@ -17,7 +17,7 @@ Türkçe film ve dizi puanlama topluluğu. Letterboxd / IMDb tarzı ama yerel.
 
 ## Teknoloji
 
-Django 6 · SQLite (geliştirme) · Tailwind CSS · HTMX · Alpine.js
+Django 6 · PostgreSQL 17 (.env'de POSTGRES_* yoksa SQLite) · Tailwind CSS · HTMX · Alpine.js
 
 ## Kurulum
 
@@ -103,3 +103,39 @@ core/management/commands/seed.py   Örnek veri
 - Bildirimler (beğeni, yorum, takip)
 - Dizilerde sezon ve bölüm bazında takip
 - Tailwind'i CDN yerine derlenmiş CSS ile sunmak, PostgreSQL ve canlıya alma
+
+## Şifremi unuttum ve Google ile giriş
+
+**E-posta (şifre sıfırlama):** `.env`'de `EMAIL_HOST` yoksa e-posta gönderilmez; her e-posta proje klasöründeki
+`gonderilen-epostalar/` klasörüne dosya olarak yazılır. Gerçekten göndermek için `.env`'e ekle:
+
+```
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=adresin@gmail.com
+EMAIL_HOST_PASSWORD=uygulama-sifresi    # Gmail'de normal şifre değil, "Uygulama şifresi"
+DEFAULT_FROM_EMAIL=fivie <adresin@gmail.com>
+```
+
+**Google ile giriş:** Google Cloud Console → APIs & Services → Credentials → "OAuth client ID" (Web application).
+"Authorized redirect URIs" kısmına sitenin adresiyle `/giris/google/geri/` ekle, ör. `http://localhost:8000/giris/google/geri/`.
+Verilen bilgileri `.env`'e yaz:
+
+```
+GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=...
+```
+
+## Sunucu (canlı site)
+
+fivie **https://fivie.acusmashorpass.com** adresinde (eski adres http://45.143.11.107:8085 buraya yönlendirir), arkadaşın sunucusunda çalışır (aynı sunucudaki acusmashorpass sitesinden ayrı).
+
+- Kod: `/opt/fivie` · ayarlar ve şifreler: `/opt/fivie/.env` (yalnız sunucuda)
+- Docker container'ları: `fivie-web` (site, en fazla 512 MB), `fivie-db` (PostgreSQL 17, en fazla 384 MB, veriler `fivie_pg` biriminde)
+- nginx: yalnız `/etc/nginx/sites-available/fivie` (8085 portu, yeni adrese yönlendirme) ve `fivie-alan` (fivie.acusmashorpass.com, 80/443); arkadaşın nginx ayarlarına dokunulmaz
+- HTTPS: Let's Encrypt sertifikası (`certbot certonly --webroot -w /var/www/fivie-acme`), kendiliğinden yenilenir. DNS: Cloudflare'de `fivie` A kaydı → 45.143.11.107, gri bulut (yalnız DNS)
+- **Güncellemek için:** proje klasöründe PowerShell'de `.\deploy.ps1`. Önce veritabanını `/opt/fivie/yedek/` klasörüne yedekler (son 7 yedek kalır), sonra yeni kodu kurup siteyi yeniden başlatır.
+- **Profil fotoğrafları:** sunucuda `/opt/fivie/media/avatars/` klasöründe durur (container'a `/app/media` olarak bağlı). nginx bunları `/media/avatars/` adresinden doğrudan sunar. Her güncellemede bu klasör de `yedek/media-*.tgz` olarak yedeklenir.
+- **E-posta ayarı:** proje klasöründe `.\eposta-ayarla.ps1`. Gmail adresini ve uygulama şifresini (myaccount.google.com/apppasswords, 2 Adımlı Doğrulama açık olmalı) sorar, önce deneme e-postası gönderir; giderse sunucudaki `.env`'e yazıp siteyi yeniden başlatır, gitmezse hiçbir şeyi değiştirmez.
+- **Google ile giriş ayarı:** `powershell -ExecutionPolicy Bypass -File .\google-ayarla.ps1`. Google Cloud'daki istemci kimliğini ve gizli anahtarı sorar, önce Google'a sorarak dener; doğruysa sunucudaki `.env`'e yazıp siteyi yeniden başlatır. Google Cloud'da yönlendirme adresi: `https://fivie.acusmashorpass.com/giris/google/geri/`
+- Kayıtlar: `ssh root@45.143.11.107 "docker logs --tail 100 fivie-web"`

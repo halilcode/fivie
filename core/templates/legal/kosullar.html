@@ -1,0 +1,47 @@
+{% extends "legal/base.html" %}
+{% block legal %}
+<p>fivie'ye hoş geldin. Siteyi kullanarak ya da hesap açarak bu koşulları kabul etmiş olursun. Lütfen dikkatlice oku.</p>
+
+<h2>1. Hizmet</h2>
+<p>fivie; film, dizi ve animeleri puanlayabileceğin, inceleme yazabileceğin, listeler oluşturup diğer kullanıcılarla etkileşime girebileceğin ücretsiz bir topluluk sitesidir. Hizmeti {{ controller }} sunar. Hizmetin bazı bölümlerini önceden haber vermeden değiştirebilir, durdurabilir ya da sonlandırabiliriz.</p>
+
+<h2>2. Hesabın</h2>
+<ul>
+  <li>Hesap açmak için en az 13 yaşında olmalısın. 18 yaşından küçüksen siteyi velinin bilgisiyle kullanmalısın.</li>
+  <li>Kayıtta verdiğin bilgilerin doğru olması ve e-posta adresinin sana ait olması gerekir.</li>
+  <li>Parolanı gizli tutmak senin sorumluluğundadır. Hesabının izinsiz kullanıldığını düşünürsen parolanı değiştir ve bize haber ver.</li>
+  <li>Başkasının adına ya da başkasını taklit eden hesap açamazsın. Kullanıcı adları hakaret, nefret ya da yanıltma içeremez.</li>
+</ul>
+
+<h2>3. İçerik kuralları</h2>
+<p>İncelemelerin, yanıtların, listelerin, profil fotoğrafın ve profil bilgilerin senin sorumluluğundadır. Profil fotoğrafı olarak başkasının fotoğrafını izinsiz ya da başkası adına kullanamazsın. Şunları paylaşamazsın:</p>
+<ul>
+  <li>Hakaret, taciz, tehdit, nefret söylemi ya da kişileri veya grupları aşağılayan içerik,</li>
+  <li>Başkalarının kişisel bilgileri (telefon, adres, kimlik bilgileri gibi),</li>
+  <li>Müstehcen, şiddeti övücü ya da yasa dışı içerik, korsan içeriğe yönlendiren bağlantılar,</li>
+  <li>Reklam, spam ya da yanıltıcı bağlantılar,</li>
+  <li>Başkasına ait olup paylaşma hakkın olmayan metin ve görseller.</li>
+</ul>
+<p>Sürprizi bozan içerik yazarken spoiler seçeneğini işaretle. Kurallara aykırı içerikleri haber vermeden kaldırabilir, kuralları tekrar tekrar ya da ağır biçimde ihlal eden hesapları askıya alabilir ya da kapatabiliriz.</p>
+
+<h2>4. İçeriklerinin hakları</h2>
+<p>Yazdığın içeriklerin hakları sende kalır. Bunları fivie'de yayımlayarak, içeriklerini sitede (ve sitenin paylaşım önizlemelerinde) göstermemiz, saklamamız ve teknik olarak işlememiz için bize ücretsiz, münhasır olmayan bir izin vermiş olursun. Bir içeriği sildiğinde bu izin de sona erer; ancak silinen içerik yedeklerden kendiliğinden düşene kadar bir süre daha bulunabilir.</p>
+
+<h2>5. Film ve dizi bilgileri</h2>
+<p>Film, dizi ve anime bilgileri ile afiş ve görseller The Movie Database (TMDB)'den alınır. Bu site TMDB'yi ve TMDB API'lerini kullanır ancak TMDB tarafından desteklenmiş, onaylanmış ya da sertifikalandırılmış değildir. Görsellerin hakları ilgili yapım ve dağıtım şirketlerine aittir. Bu bilgilerin doğru ve güncel olduğunu garanti edemeyiz.</p>
+
+<h2>6. Sorumluluğun sınırı</h2>
+<p>fivie "olduğu gibi" sunulur. Sitenin kesintisiz ya da hatasız çalışacağını garanti etmeyiz. Kullanıcıların paylaştığı içeriklerden fivie sorumlu değildir; ancak hukuka aykırı bir içerik bize bildirildiğinde inceleyip gereğini yaparız. Kanunen izin verilen en geniş ölçüde, siteyi kullanmandan doğan dolaylı zararlardan sorumlu tutulamayız.</p>
+
+<h2>7. İhlal bildirimi</h2>
+<p>Hakkını ihlal ettiğini ya da hukuka aykırı olduğunu düşündüğün bir içerik görürsen bağlantısıyla birlikte {% include "legal/_contact.html" %} adresine yaz.</p>
+
+<h2>8. Hesabının kapatılması</h2>
+<p>Hesabını istediğin zaman <a href="{% url 'settings' %}#hesap-sil">Ayarlar</a> sayfasındaki "Hesabı sil" bölümünden kendin silebilirsin. Hesabın ve tüm içeriklerin (incelemeler, yanıtlar, puanlar, listeler, beğeniler, takipler) hemen ve kalıcı olarak silinir; bu işlem geri alınamaz. Silinen veriler, yedeklerden de yenileri alındıkça kendiliğinden düşer. Hesabına giremiyorsan {% include "legal/_contact.html" %} adresine hesabında kayıtlı e-posta adresinden yaz; en geç 30 gün içinde sileriz.</p>
+
+<h2>9. Değişiklikler</h2>
+<p>Bu koşulları zaman zaman güncelleyebiliriz. Önemli değişiklikleri sitede duyururuz. Değişiklikten sonra siteyi kullanmaya devam etmen, güncel koşulları kabul ettiğin anlamına gelir.</p>
+
+<h2>10. Uygulanacak hukuk</h2>
+<p>Bu koşullar Türkiye Cumhuriyeti kanunlarına tabidir. Kişisel verilerinin işlenmesi <a href="{% url 'legal_kvkk' %}">KVKK Aydınlatma Metni</a>'ne ve <a href="{% url 'legal_privacy' %}">Gizlilik Politikası</a>'na göre yapılır.</p>
+{% endblock %}

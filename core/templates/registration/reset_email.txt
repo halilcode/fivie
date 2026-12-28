@@ -1,0 +1,12 @@
+{% autoescape off %}Merhaba {{ user.profile.name }},
+
+fivie hesabın (@{{ user.username }}) için şifre yenileme isteği aldık. Yeni şifreni belirlemek için bu bağlantıyı aç:
+
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+Bağlantı 2 saat geçerli ve yalnız bir kez kullanılabilir.
+
+Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.
+
+fivie
+{% endautoescape %}

@@ -1,0 +1,10 @@
+{% comment %}
+Onay kutusunun yerine aç/kapa hap düğme. field = BooleanField'ın BoundField'ı, label = yazı, pink = spoiler gibi pembe vurgu, repeat = tekrar izleme rozetindeki simge,
+off_hint = alan kapalıyken üstüne gelince çıkan açıklama.
+{% endcomment %}
+<label class="chip{% if pink %} chip-pink{% endif %}{% if field.field.disabled %} chip-off{% endif %}"{% if field.field.disabled and off_hint %} title="{{ off_hint }}"{% endif %}>
+  {{ field }}
+  <span class="chip-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></svg></span>
+  {% if repeat %}<svg viewBox="0 0 24 24" class="-mr-1 h-3.5 w-3.5 shrink-0 text-sky-300" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>{% endif %}
+  {{ label }}
+</label>

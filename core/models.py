@@ -1,9 +1,12 @@
 import hashlib
+import uuid
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Avg, Count, OuterRef, Subquery
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.db.models import Avg, Count, Exists, OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils.text import slugify
 
@@ -79,10 +82,13 @@ class Title(models.Model):
     runtime = models.PositiveIntegerField("süre (dk)", null=True, blank=True)
     seasons = models.PositiveIntegerField("sezon", null=True, blank=True)
     country = models.CharField("ülke", max_length=100, blank=True)
+    is_anime = models.BooleanField("anime", default=False, db_index=True,
+                                   help_text="Japon animasyonu (TMDB: Animasyon türü + Japonca ya da Japonya yapımı)")
     poster_url = models.URLField("afiş", blank=True)
     backdrop_url = models.URLField("arka plan", blank=True)
     tmdb_id = models.PositiveIntegerField(null=True, blank=True)
     popularity = models.FloatField("popülerlik", default=0, db_index=True)
+    vote_count = models.PositiveIntegerField("TMDB oy sayısı", default=0, db_index=True)
     tmdb_synced_at = models.DateTimeField("TMDB'den son tam güncelleme", null=True, blank=True)
     search_text = models.TextField(blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -139,19 +145,76 @@ class Title(models.Model):
         return [c.strip() for c in self.cast.split(",") if c.strip()]
 
     @property
+    def director_list(self):
+        return [d.strip() for d in self.director.split(",") if d.strip()]
+
+    @property
     def hue(self):
         """Afişi olmayan yapımlar için sabit bir renk tonu."""
         return int(hashlib.md5(self.slug.encode()).hexdigest()[:4], 16) % 360
 
 
+class GoogleAccount(models.Model):
+    """Kullanıcının bağladığı Google hesabı. sub, Google'ın değişmeyen hesap kimliğidir (e-posta değişebilir)."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="google")
+    sub = models.CharField(max_length=255, unique=True)
+    email = models.EmailField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user} ↔ {self.email or self.sub}"
+
+
+def avatar_path(instance, filename):
+    # Rastgele ad: eski fotoğraf tarayıcı önbelleğinde kalmasın, adresi tahmin edilemesin
+    return f"avatars/{uuid.uuid4().hex}.jpg"
+
+
 class Profile(models.Model):
+    # Gizlilik: her bölüm için kimin görebileceği. Sahibi kendi profilini her zaman tam görür.
+    EVERYONE, FOLLOWING, ONLY_ME = "herkes", "takip", "ben"
+    VISIBILITY = [(EVERYONE, "Herkes"), (FOLLOWING, "Takip ettiklerim"), (ONLY_ME, "Yalnız ben")]
+    SECTIONS = {
+        "watched": "İzlediklerim, günlüğüm ve puanlarım",
+        "reviews": "İncelemelerim",
+        "watchlist": "İzleme listem",
+        "lists": "Listelerim",
+        "favorites": "Favorilerim",
+        "follows": "Takipçilerim ve takip ettiklerim",
+    }
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
     display_name = models.CharField("görünen ad", max_length=60, blank=True)
     bio = models.TextField("hakkımda", max_length=500, blank=True)
-    location = models.CharField("konum", max_length=80, blank=True)
+    avatar = models.ImageField("profil fotoğrafı", upload_to=avatar_path, blank=True)
+    is_private = models.BooleanField("gizli profil", default=False)
+    # Gizli profilde her şeyi kim görür (açıkken bölüm bölüm seçimler devre dışı kalır, kapanınca geri gelir)
+    private_level = models.CharField("gizli profilde görebilenler", max_length=6, default=FOLLOWING,
+                                     choices=[(FOLLOWING, "Takip ettiklerim"), (ONLY_ME, "Yalnız ben")])
+    watched_visibility = models.CharField(SECTIONS["watched"], max_length=6, choices=VISIBILITY, default=EVERYONE)
+    reviews_visibility = models.CharField(SECTIONS["reviews"], max_length=6, choices=VISIBILITY, default=EVERYONE)
+    watchlist_visibility = models.CharField(SECTIONS["watchlist"], max_length=6, choices=VISIBILITY, default=EVERYONE)
+    lists_visibility = models.CharField(SECTIONS["lists"], max_length=6, choices=VISIBILITY, default=EVERYONE)
+    favorites_visibility = models.CharField(SECTIONS["favorites"], max_length=6, choices=VISIBILITY, default=EVERYONE)
+    follows_visibility = models.CharField(SECTIONS["follows"], max_length=6, choices=VISIBILITY, default=EVERYONE)
 
     def __str__(self):
         return self.name
+
+    def visibility(self, section):
+        """Bölümün geçerli görünürlüğü: gizli profilde bölüm seçimleri yerine gizli profil seviyesi geçerlidir."""
+        return self.private_level if self.is_private else getattr(self, f"{section}_visibility")
+
+    def hidden_for(self, viewer):
+        """Bu kişinin profilinde viewer'dan gizlenen bölümler."""
+        if viewer.is_authenticated and viewer.pk == self.user_id:
+            return set()
+        levels = {s: self.visibility(s) for s in self.SECTIONS}
+        if any(v == self.FOLLOWING for v in levels.values()):
+            follows_viewer = viewer.is_authenticated and Follow.objects.filter(follower_id=self.user_id, following=viewer).exists()
+        else:
+            follows_viewer = False
+        return {s for s, v in levels.items() if v == self.ONLY_ME or (v == self.FOLLOWING and not follows_viewer)}
 
     @property
     def name(self):
@@ -211,16 +274,46 @@ class Favorite(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "title"], name="uniq_favorite")]
 
 
+class ReviewQuerySet(models.QuerySet):
+    def with_rewatch_no(self):
+        """Tekrar izleme kayıtlarına sıra numarası: o yapımın kaçıncı tekrar izlemesi (1, 2, 3…)."""
+        before = (Review.objects.filter(user=OuterRef("user"), title=OuterRef("title"), rewatch=True, pk__lte=OuterRef("pk"))
+                  .values("user").annotate(c=Count("pk")).values("c"))
+        return self.annotate(rewatch_upto=Subquery(before, output_field=models.IntegerField()))
+
+    def viewings(self):
+        """Gerçek izlemeler. Bir filme yazılan ek yorumlar yeni izleme sayılmaz: filmde ilk kayıt ve
+        "tekrar izledim" kayıtları sayılır. Dizilerde her kayıt o gün izlenen bölümleri anlatır, hepsi sayılır."""
+        first_films = (Review.objects.filter(rewatch=False, title__kind=Title.FILM)
+                       .values("user", "title").annotate(first=models.Min("pk")).values("first"))
+        return self.filter(models.Q(rewatch=True) | models.Q(title__kind=Title.SERIES) | models.Q(pk__in=first_films))
+
+    def recently_watched(self):
+        """Son izledikleri: her yapım bir kez (filmde ilk izleme, dizide en son kayıt), tekrar izlemeler ayrıca."""
+        first_films = (Review.objects.filter(rewatch=False, title__kind=Title.FILM)
+                       .values("user", "title").annotate(x=models.Min("pk")).values("x"))
+        last_series = (Review.objects.filter(rewatch=False, title__kind=Title.SERIES)
+                       .values("user", "title").annotate(x=models.Max("pk")).values("x"))
+        return self.filter(models.Q(rewatch=True) | models.Q(pk__in=first_films) | models.Q(pk__in=last_series))
+
+
 class Review(models.Model):
     """İzleme günlüğü kaydı. Metin isteğe bağlıdır; metin varsa inceleme olarak görünür."""
+
+    objects = ReviewQuerySet.as_manager()
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reviews")
     title = models.ForeignKey(Title, on_delete=models.CASCADE, related_name="reviews")
     watched_on = models.DateField("izleme tarihi", null=True, blank=True)
     rating = models.PositiveSmallIntegerField(null=True, blank=True, validators=rating_validators)
-    text = models.TextField("düşüncelerin", blank=True)
+    text = models.TextField("düşüncelerin", max_length=5000, blank=True)
     spoiler = models.BooleanField("spoiler içeriyor", default=False)
     rewatch = models.BooleanField("tekrar izleme", default=False)
+    episodes = models.PositiveSmallIntegerField(
+        "bölüm sayısı", default=1, validators=[MinValueValidator(1), MaxValueValidator(99)],
+        help_text="Eski kayıtlar için; formda artık sorulmuyor, yeni kayıtlarda hep 1",
+    )
+    quick = models.BooleanField("hızlı kayıt", default=False, editable=False, help_text="İzledim düğmesiyle açıldı")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -233,6 +326,16 @@ class Review(models.Model):
     @property
     def stars(self):
         return self.rating / 2 if self.rating else None
+
+    @property
+    def rewatch_no(self):
+        """Kaçıncı tekrar izleme; tekrar izleme değilse None."""
+        if not self.rewatch:
+            return None
+        n = getattr(self, "rewatch_upto", None)
+        if n is None:
+            n = Review.objects.filter(user_id=self.user_id, title_id=self.title_id, rewatch=True, pk__lte=self.pk).count()
+        return n
 
 
 class ReviewLike(models.Model):
@@ -292,3 +395,60 @@ class ListLike(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "list"], name="uniq_list_like")]
+
+
+class Person(models.Model):
+    """TMDB'deki bir kişi. Aynı adı taşıyan farklı kişiler TMDB kimliğiyle ayrılır."""
+
+    tmdb_id = models.PositiveIntegerField(unique=True)
+    name = models.CharField("ad", max_length=200, db_index=True)
+
+    class Meta:
+        verbose_name = "kişi"
+        verbose_name_plural = "kişiler"
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("person_detail", args=[self.tmdb_id])
+
+
+class Credit(models.Model):
+    DIRECTOR = "director"
+    CREATOR = "creator"
+    CAST = "cast"
+    ROLE_CHOICES = [(DIRECTOR, "Yönetmen"), (CREATOR, "Yaratıcı"), (CAST, "Oyuncu")]
+
+    title = models.ForeignKey(Title, on_delete=models.CASCADE, related_name="credits")
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="credits")
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+        constraints = [models.UniqueConstraint(fields=["title", "person", "role"], name="uniq_credit")]
+        indexes = [models.Index(fields=["person", "role"])]
+
+
+@receiver(post_delete, sender=Profile)
+def delete_avatar_file(sender, instance, **kwargs):
+    """Hesap silinince profil fotoğrafı dosyası da diskten silinsin."""
+    if instance.avatar:
+        instance.avatar.storage.delete(instance.avatar.name)
+
+
+def hidden_users(viewer, section):
+    """`section` bölümünü viewer'dan gizleyen kullanıcıların kimlikleri (alt sorgu olarak kullanılır)."""
+    field = f"profile__{section}_visibility"
+    only_me = (Q(profile__is_private=False, **{field: Profile.ONLY_ME})
+               | Q(profile__is_private=True, profile__private_level=Profile.ONLY_ME))
+    followers_only = (Q(profile__is_private=False, **{field: Profile.FOLLOWING})
+                      | Q(profile__is_private=True, profile__private_level=Profile.FOLLOWING))
+    from django.contrib.auth import get_user_model
+    users = get_user_model().objects.all()
+    if viewer.is_authenticated:
+        users = users.exclude(pk=viewer.pk).annotate(
+            follows_viewer=Exists(Follow.objects.filter(follower=OuterRef("pk"), following=viewer)))
+        followers_only &= Q(follows_viewer=False)
+    return users.filter(only_me | followers_only).values("pk")

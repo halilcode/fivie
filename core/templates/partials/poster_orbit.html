@@ -1,0 +1,30 @@
+{% comment %}
+Ana sayfadaki dönen afiş halkası (static/core/orbit.js çalıştırır).
+Kendi kendine yavaşça döner; sürükleyerek çevrilir, oklarla ya da klavyeyle bir afiş ilerler.
+Öndeki afişe tıklayınca yapım sayfası açılır, yandakine tıklayınca halka ona döner.
+{% endcomment %}
+<div class="orbit" data-orbit tabindex="0" role="region" aria-roledescription="döngü" aria-label="Popüler yapımlar">
+  <div class="orbit-stage">
+    <div class="orbit-ring">
+      {% for t in posters %}
+        <a href="{{ t.get_absolute_url }}" class="orbit-item" data-name="{{ t.name }}" data-year="{{ t.year_label }}" draggable="false"
+           aria-label="{{ t.name }} ({{ t.year_label }})">
+          <img src="{{ t.poster_url }}" alt="" draggable="false" decoding="async" {% if forloop.counter > 4 %}loading="lazy"{% endif %}>
+          <span class="orbit-shine" aria-hidden="true"></span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="orbit-caption">
+    <button type="button" class="orbit-btn" data-orbit-prev aria-label="Önceki afiş">
+      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <p class="min-w-0 flex-1 text-center" aria-live="polite">
+      <span class="block truncate text-sm font-bold text-white" data-orbit-name>{{ posters.0.name }}</span>
+      <span class="block text-xs text-zinc-400" data-orbit-year>{{ posters.0.year_label }}</span>
+    </p>
+    <button type="button" class="orbit-btn" data-orbit-next aria-label="Sonraki afiş">
+      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  </div>
+</div>

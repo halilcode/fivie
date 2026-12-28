@@ -1,0 +1,31 @@
+{% load fivie %}
+{# Yanıt yazma kutusu: @ ile etiketleme önerileriyle. İnceleme sayfası ve kartların açılan yanıtları kullanır. #}
+<div class="flex items-start gap-3 rounded-2xl border border-white/[.08] bg-white/[.03] p-3 backdrop-blur-md transition focus-within:border-purple-400/40 focus-within:bg-white/[.05] focus-within:shadow-[0_0_0_4px_rgba(168,85,247,.08)]">
+  {% avatar user "h-9 w-9 text-sm" %}
+  <div class="relative min-w-0 flex-1" x-data="fivieMentions('{% url 'mention_search' %}', {{ review_pk }})"
+       @input="if ($event.target.tagName === 'TEXTAREA') { $event.target.style.height = 'auto'; $event.target.style.height = $event.target.scrollHeight + 'px' }">
+    <div class="relative">
+      {{ form.text }}
+      <div x-show="open" x-cloak x-transition.opacity.duration.120ms class="mention-pop" role="listbox" aria-label="Etiketlenecek kişi">
+        <template x-for="(p, i) in items" :key="p.username">
+          <button type="button" class="mention-item" :class="i === active && 'is-active'" role="option" :aria-selected="i === active"
+                  @mousedown.prevent="pick(p)" @mouseenter="active = i">
+            <img x-show="p.avatar" :src="p.avatar" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover">
+            <span x-show="!p.avatar" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                  :style="`background:linear-gradient(135deg,hsl(${p.hue},80%,55%),hsl(${(p.hue + 50) % 360},80%,40%))`" x-text="p.initial"></span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-bold text-white" x-text="p.name"></span>
+              <span class="block truncate text-xs text-zinc-400" x-text="'@' + p.username"></span>
+            </span>
+            <span x-show="p.here" class="shrink-0 rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-200">sohbette</span>
+          </button>
+        </template>
+      </div>
+    </div>
+    {{ form.text.errors }}
+    <div class="mt-1 flex items-center justify-between gap-3">
+      <p class="text-[11px] text-zinc-500"><b class="text-zinc-400">@</b> ile birini etiketle</p>
+      <button class="btn-primary !px-5 !py-1.5 text-sm">Gönder</button>
+    </div>
+  </div>
+</div>

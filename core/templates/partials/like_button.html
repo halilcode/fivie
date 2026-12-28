@@ -1,5 +1,10 @@
-<button hx-post="{{ url }}" hx-swap="outerHTML" {% if not user.is_authenticated %}onclick="location.href='{% url 'login' %}';return false"{% endif %}
-        class="group inline-flex items-center gap-1.5 rounded-full {% if big %}border border-white/10 px-4 py-2 text-sm{% else %}px-2 py-1 text-xs{% endif %} font-semibold transition {% if liked %}text-pink-400{% else %}text-zinc-400 hover:text-pink-300{% endif %}">
-  <svg viewBox="0 0 24 24" class="{% if big %}h-5 w-5{% else %}h-4 w-4{% endif %} {% if pop %}pop{% endif %} {% if liked %}fill-pink-500{% else %}fill-none stroke-current{% endif %}" stroke-width="2"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.3 3.3 5 6.7 5c2 0 3.5 1.1 5.3 3 1.8-1.9 3.3-3 5.3-3 3.4 0 5.6 3.3 4.2 6.7C19.5 16.4 12 21 12 21z"/></svg>
+{% comment %}
+Beğeni hapı. big=True büyük hâli ("12 beğeni"). Sunucudan geri döndüğünde de aynı boyda kalsın diye big istekle gider.
+{% endcomment %}
+<button type="button" hx-post="{{ url }}" hx-swap="outerHTML" {% if big %}hx-vals='{"big": "1"}'{% endif %}
+        {% if not user.is_authenticated %}onclick="location.href='{% url 'login' %}';return false"{% endif %}
+        class="act-btn act-like{% if big %} is-big{% endif %}{% if liked %} is-on{% endif %}{% if pop %} burst{% endif %}"
+        aria-pressed="{% if liked %}true{% else %}false{% endif %}" aria-label="{% if liked %}Beğeniyi geri al{% else %}Beğen{% endif %} ({{ count }})">
+  <svg viewBox="0 0 24 24" class="{% if pop %}pop{% endif %}" stroke-width="2.2" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.3 3.3 5 6.7 5c2 0 3.5 1.1 5.3 3 1.8-1.9 3.3-3 5.3-3 3.4 0 5.6 3.3 4.2 6.7C19.5 16.4 12 21 12 21z"/></svg>
   <span>{{ count }}{% if big %} beğeni{% endif %}</span>
 </button>

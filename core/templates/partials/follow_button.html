@@ -1,0 +1,11 @@
+{# Listelerde yerinde değişen takip düğmesi. u: kişi (u.followed_by_me) #}
+<form hx-post="{% url 'toggle_follow' u.username %}" hx-swap="outerHTML" hx-target="this" class="shrink-0">
+  {% csrf_token %}
+  {% if u.followed_by_me %}
+    <button class="group rounded-full border border-white/15 px-4 py-1.5 text-sm font-semibold text-zinc-300 transition hover:border-pink-400/50 hover:text-pink-200">
+      <span class="group-hover:hidden">✓ Takip ediliyor</span><span class="hidden group-hover:inline">Takibi bırak</span>
+    </button>
+  {% else %}
+    <button class="rounded-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-1.5 text-sm font-bold text-white shadow-md shadow-purple-900/40 transition hover:brightness-110 active:scale-[.98]">＋ Takip et</button>
+  {% endif %}
+</form>

@@ -1,6 +1,6 @@
 {% load fivie %}
 <{% if link %}a href="{% if t.is_remote %}{% url 'tmdb_open' t.kind t.tmdb_id %}{% else %}{{ t.get_absolute_url }}{% endif %}"{% else %}div{% endif %} title="{{ t.name }} ({{ t.year_label }})"
-  class="group relative block aspect-[2/3] overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:ring-orange-400/70 hover:shadow-[0_14px_40px_-12px_rgba(249,115,22,.55)]">
+  class="{% if watched %}poster-watched {% endif %}group relative block aspect-[2/3] overflow-hidden rounded-xl bg-zinc-900 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:ring-purple-400/70 hover:shadow-[0_14px_40px_-12px_rgba(168,85,247,.55)]">
   {% if t.poster_url %}
     <img src="{% if size == 'sm' %}{{ t.poster_small }}{% else %}{{ t.poster_url }}{% endif %}" alt="{{ t.name }}" {% if size == 'lg' %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async"
          class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
@@ -15,7 +15,13 @@
       </div>
     </div>
   {% endif %}
+  {% if watched %}
+    <span class="watched-badge absolute left-1.5 top-1.5 flex items-center justify-center rounded-full bg-black/75 text-emerald-300 ring-1 ring-emerald-400/40 backdrop-blur {% if size == 'sm' %}h-4 w-4{% else %}h-6 w-6{% endif %}" title="İzledin">
+      <svg viewBox="0 0 24 24" class="{% if size == 'sm' %}h-2.5 w-2.5{% else %}h-3.5 w-3.5{% endif %}" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+      <span class="sr-only">İzledin</span>
+    </span>
+  {% endif %}
   {% if t.avg_rating and size != 'sm' and size != 'lg' %}
-    <span class="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold text-amber-300 opacity-0 backdrop-blur transition group-hover:opacity-100">★ {{ t.avg_rating|avg5 }}</span>
+    <span class="rating-badge absolute right-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold text-amber-300 opacity-0 backdrop-blur transition group-hover:opacity-100">★ {{ t.avg_rating|avg5 }}</span>
   {% endif %}
 </{% if link %}a{% else %}div{% endif %}>

@@ -1,0 +1,18 @@
+{% comment %}
+Silinecek puan/yorum varsa onay penceresi. ref, heading, doing ("İzleyeceğim'e alırsan"), url, confirm_label.
+Sunucu onay isteyince ask = bu pencerenin ref'i olur ve pencere açık gelir.
+{% endcomment %}
+<dialog x-ref="{{ ref }}" {% if ask == ref %}x-init="$nextTick(() => $el.showModal())"{% endif %} @click.self="$el.close()" aria-labelledby="{{ ref }}-title"
+        class="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-[#1b1b24] p-6 text-left text-zinc-300 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+  <h2 id="{{ ref }}-title" class="text-lg font-extrabold text-white">{{ heading }}</h2>
+  <p class="mt-2 text-sm leading-6">
+    <b class="text-white">{{ title.name }}</b> için {{ loss.text }} var. {{ doing }} {% if loss.plural %}bunlar{% else %}bu{% endif %} silinecek. Bu geri alınamaz.
+  </p>
+  <div class="mt-5 flex flex-wrap justify-end gap-2">
+    <button type="button" @click="$refs.{{ ref }}.close()" class="btn-ghost" autofocus>Vazgeç</button>
+    <button type="button" hx-post="{{ url }}" hx-vals='{"confirm": "1"}' hx-target="#actions" hx-swap="outerHTML"
+            class="inline-flex items-center justify-center rounded-full bg-pink-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-pink-500">
+      {{ confirm_label }}
+    </button>
+  </div>
+</dialog>

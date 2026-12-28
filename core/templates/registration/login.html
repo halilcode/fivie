@@ -3,5 +3,7 @@
 {% block emoji %}🎬{% endblock %}
 {% block heading %}Tekrar hoş geldin{% endblock %}
 {% block sub %}Kaldığın yerden devam et.{% endblock %}
+{% block top %}{% include "registration/google_button.html" %}{% endblock %}
+{% block after_fields %}<div class="-mt-1 text-right"><a href="{% url 'password_reset' %}" class="text-sm font-semibold text-purple-300 hover:text-purple-200">Şifremi unuttum</a></div>{% endblock %}
 {% block button %}Giriş yap{% endblock %}
-{% block switch %}Hesabın yok mu? <a href="{% url 'signup' %}" class="font-bold text-orange-300 hover:text-orange-200">Kayıt ol</a>{% endblock %}
+{% block switch %}Hesabın yok mu? <a href="{% url 'signup' %}" class="font-bold text-purple-300 hover:text-purple-200">Kayıt ol</a>{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load fivie %}
+{% block title %}{{ name }} — fivie{% endblock %}
+{% block content %}
+<h1 class="text-4xl font-extrabold tracking-tight text-white">{{ name }}</h1>
+<p class="mt-2 text-zinc-400">Bu adı taşıyan {{ people|length }} farklı kişi var. Hangisini arıyorsun?</p>
+<div class="mt-8 grid gap-4 md:grid-cols-2">
+  {% for p in people %}
+    <a href="{{ p.get_absolute_url }}" class="card group flex items-center gap-5 p-5 transition hover:border-purple-500/30 hover:bg-white/[.04]">
+      <div class="flex shrink-0 pl-3">
+        {% for t in p.known_for|slice:":3" %}<div class="-ml-3 w-14 shadow-[-6px_0_14px_rgba(0,0,0,.6)]">{% poster t "sm" False %}</div>{% endfor %}
+      </div>
+      <div class="min-w-0">
+        <p class="text-sm font-bold text-purple-300">{{ p.roles }}</p>
+        <p class="text-lg font-extrabold text-white group-hover:text-purple-300">{{ p.name }}</p>
+        <p class="line-clamp-2 text-sm text-zinc-400">{% for t in p.known_for %}{{ t.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      </div>
+    </a>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% load fivie humanize %}
+{# İnceleme kartının altında, sayfa değiştirmeden açılan yanıtların tamamı ve yanıt kutusu (htmx ile yerine konur). #}
+<div class="reply-thread mt-4 border-l border-white/10 pl-4 transition" :class="show ? '' : 'spoiler-blur'">
+  {% if comments %}
+    <ul class="space-y-3">
+      {% for c in comments %}
+        <li class="group flex gap-2.5">
+          <a href="{% url 'profile' c.user.username %}" class="mt-0.5 shrink-0" aria-hidden="true" tabindex="-1">{% avatar c.user "h-6 w-6 text-[10px]" %}</a>
+          <div class="min-w-0 flex-1">
+            <p class="text-[13px] leading-tight"><a href="{% url 'profile' c.user.username %}" class="font-bold text-zinc-100 hover:text-purple-200">{{ c.user.profile.name }}</a>{% if c.user_id == r.user_id %} <span class="text-[10px] font-bold uppercase tracking-wider text-purple-300">Yazar</span>{% endif %} <span class="ml-1 text-[11px] text-zinc-500">{{ c.created_at|naturaltime }}</span></p>
+            <p class="prose-review mt-0.5 text-[14px] leading-snug text-zinc-300">{{ c.text|mentions }}</p>
+          </div>
+          {% if user == c.user or user.pk == r.user_id %}
+            <form hx-post="{% url 'comment_delete' c.pk %}" hx-target="closest .reply-thread" hx-swap="outerHTML" class="opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+              <button class="grid h-7 w-7 place-items-center rounded-full text-zinc-500 hover:bg-pink-500/10 hover:text-pink-300" title="Sil" aria-label="Yanıtı sil"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if user.is_authenticated %}
+    <form hx-post="{% url 'review_replies' r.pk %}" hx-target="closest .reply-thread" hx-swap="outerHTML" hx-disabled-elt="find button"
+          class="{% if comments %}mt-3{% endif %}"
+          {% if focus %}x-data x-init="$nextTick(() => $el.querySelector('textarea')?.focus())"{% endif %}>
+      {% include "partials/reply_box.html" with review_pk=r.pk %}
+    </form>
+  {% else %}
+    <p class="{% if comments %}mt-3 {% endif %}text-xs text-zinc-500"><a href="{% url 'login' %}?next={{ r.get_absolute_url|urlencode }}" class="font-bold text-purple-300 hover:text-white">Giriş yap</a> ve yanıt yaz.</p>
+  {% endif %}
+</div>
+{# Karttaki yanıt düğmesinin sayısı da güncellensin (aynı inceleme sayfada iki kez olabilir: sınıfla, hepsinde) #}
+<span hx-swap-oob="innerHTML:.yanit-sayi-{{ r.pk }}">{% if comments %}{{ comments|length }} yanıt{% else %}Yanıtla{% endif %}</span>

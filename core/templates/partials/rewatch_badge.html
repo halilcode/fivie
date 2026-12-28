@@ -1,0 +1,10 @@
+{% comment %}
+Tekrar izleme rozeti: "Tekrar 2" gibi. r = Review. overlay=True afişin üstünde, koyu zeminli küçük hâli.
+{% endcomment %}
+{% if r.rewatch %}
+<span title="{{ r.rewatch_no }}. tekrar izleme"
+      class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-bold leading-none text-sky-200 ring-1 {% if overlay %}bg-sky-950/90 px-1.5 py-1 text-[10px] shadow-lg ring-sky-300/40 backdrop-blur{% else %}bg-sky-500/15 px-2 py-1 text-[11px] ring-sky-400/25{% endif %}">
+  <svg viewBox="0 0 24 24" class="{% if overlay %}h-2.5 w-2.5{% else %}h-3 w-3{% endif %}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+  Tekrar {{ r.rewatch_no }}
+</span>
+{% endif %}

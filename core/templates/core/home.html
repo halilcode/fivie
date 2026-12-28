@@ -1,134 +1,213 @@
 {% extends "base.html" %}
 {% load fivie humanize %}
 {% block content %}
+<div class="[&>section:first-of-type]:mt-0">
 
-{# ---------- Karşılama ---------- #}
 {% if user.is_authenticated %}
-  <section class="rise mb-10 flex flex-wrap items-end justify-between gap-4">
-    <div>
-      <p class="text-sm font-semibold text-zinc-500">Tekrar hoş geldin 👋</p>
-      <h1 class="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Bugün ne izledin, <span class="gradient-text">{{ user.profile.name }}</span>?</h1>
-    </div>
-    <a href="{% url 'films' %}" class="btn-primary">🎬 Keşfetmeye başla</a>
-  </section>
+<h1 class="sr-only">fivie ana sayfa</h1>
 {% else %}
-  <section class="rise relative mb-14 overflow-hidden rounded-[2rem] border border-white/10 px-6 py-14 sm:px-12 sm:py-20">
-    <div class="absolute inset-0 -z-10 bg-[radial-gradient(80%_120%_at_100%_0%,rgba(236,72,153,.25),transparent_60%),radial-gradient(70%_100%_at_0%_100%,rgba(249,115,22,.22),transparent_60%)]"></div>
-    <div class="absolute -right-10 top-1/2 -z-10 hidden w-[44%] -translate-y-1/2 rotate-6 grid-cols-4 gap-3 opacity-40 lg:grid">
-      {% for t in top_rated|slice:":8" %}<div class="{% cycle '' 'translate-y-8' '' 'translate-y-8' %}">{% poster t "md" False %}</div>{% endfor %}
-    </div>
-    <div class="relative z-10 max-w-xl">
-      <span class="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-bold text-orange-300">🇹🇷 Türkçe film & dizi topluluğu</span>
-      <h1 class="mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-6xl">
-        Ne izledin?<br><span class="gradient-text">Puanla. Yaz. Listele.</span>
-      </h1>
-      <p class="mt-5 text-lg text-zinc-400">İzlediğin her filmi ve diziyi kaydet, 5 yıldız üzerinden puanla, düşüncelerini paylaş, listelerini oluştur. Arkadaşlarının ne izlediğini gör.</p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <a href="{% url 'signup' %}" class="btn-primary px-6 py-3 text-base">Ücretsiz katıl →</a>
-        <a href="{% url 'films' %}" class="btn-ghost px-6 py-3 text-base">Göz at</a>
+{# ---------- Karşılama (giriş yapmamış ziyaretçi) ---------- #}
+<section class="rise relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0e0d14] px-6 py-12 sm:px-12 sm:py-16 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-10">
+  {# tek, sakin bir ışık: halkanın arkasında #}
+  <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_70%_at_78%_50%,rgba(168,85,247,.16),transparent_70%)]"></div>
+  <div class="relative z-10 max-w-lg">
+    <h1 class="text-5xl font-extrabold leading-[.95] tracking-[-.035em] text-white sm:text-7xl">Ne izledin?</h1>
+    <p class="mt-5 text-lg leading-relaxed text-zinc-400">İzlediğin filmleri ve dizileri tarih tarih yaz, puan ver, aklında kalanı iki satırla not et. Arkadaşlarının neyi sevdiğini de buradan görürsün.</p>
+
+    {% if hero_diary %}
+      {# Sitenin ne yaptığını anlatmak yerine gösterir: herkese açık son günlük kayıtları #}
+      <div class="mt-9">
+        <p class="mb-2 text-xs font-semibold text-zinc-500">fivie'de son eklenenler</p>
+        <ul class="divide-y divide-white/[.06] border-y border-white/[.06]">
+          {% for r in hero_diary %}
+            <li>
+              <a href="{{ r.get_absolute_url }}" class="-mx-2 grid grid-cols-[2.25rem_2rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2.5 transition hover:bg-white/[.03]">
+                <span class="text-center leading-none">
+                  <span class="block text-base font-extrabold tabular-nums text-zinc-200">{{ r.day|date:"j" }}</span>
+                  <span class="mt-0.5 block text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{{ r.day|date:"M" }}</span>
+                </span>
+                <img src="{{ r.title.poster_small }}" alt="" loading="lazy" decoding="async" class="h-12 w-8 rounded-[5px] object-cover ring-1 ring-white/10">
+                <span class="min-w-0">
+                  <span class="block truncate text-sm font-semibold text-zinc-100">{{ r.title.name }} <span class="font-normal text-zinc-500">{{ r.title.year|default:"" }}</span></span>
+                  <span class="block truncate text-xs text-zinc-500">{{ r.user.profile.name }}{% if r.text|length >= 20 and not r.spoiler %} · “{{ r.text|truncatechars:56 }}”{% endif %}</span>
+                </span>
+                <span class="stars text-sm">{{ r.rating|stars }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
       </div>
-      <div class="mt-10 flex gap-8 text-sm">
-        <div><p class="text-2xl font-extrabold text-white">{{ counts.titles|intcomma }}</p><p class="text-zinc-500">yapım</p></div>
-        <div><p class="text-2xl font-extrabold text-white">{{ counts.reviews|intcomma }}</p><p class="text-zinc-500">inceleme</p></div>
-        <div><p class="text-2xl font-extrabold text-white">{{ counts.users|intcomma }}</p><p class="text-zinc-500">sinefil</p></div>
-      </div>
-    </div>
-  </section>
-{% endif %}
-
-{# ---------- Gündem ---------- #}
-{% if trending %}
-<section class="mb-12">
-  <div class="mb-4 flex items-center justify-between">
-    <h2 class="section-title">🔥 Gündemde</h2>
-    <a href="{% url 'browse' %}" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
-  </div>
-  {% include "partials/title_row.html" with items=trending rank=True %}
-</section>
-{% endif %}
-
-{% if popular_now %}
-<section class="mb-12">
-  <div class="mb-4 flex items-center justify-between">
-    <h2 class="section-title">🍿 Şu sıralar popüler</h2>
-    <a href="{% url 'browse' %}" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
-  </div>
-  {% include "partials/title_row.html" with items=popular_now %}
-</section>
-{% endif %}
-
-<div class="grid gap-10 lg:grid-cols-[1fr_340px]">
-  <div class="min-w-0 space-y-12">
-
-    {% if feed %}
-    <section>
-      <h2 class="section-title mb-4">👀 Takip ettiklerin ne izliyor?</h2>
-      <div class="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
-        {% for r in feed %}
-          <a href="{{ r.get_absolute_url }}" class="w-28 shrink-0 sm:w-32">
-            <div class="pointer-events-none">{% poster r.title "md" False %}</div>
-            <div class="mt-2 flex items-center gap-1.5">
-              {% avatar r.user "h-5 w-5 text-[10px]" %}
-              <span class="truncate text-xs font-semibold text-zinc-400">{{ r.user.profile.name }}</span>
-            </div>
-            <p class="stars text-xs">{{ r.rating|stars }}{% if r.text %} <span class="text-zinc-500">✎</span>{% endif %}</p>
-          </a>
-        {% endfor %}
-      </div>
-    </section>
     {% endif %}
 
-    <section>
-      <div class="mb-4 flex items-center justify-between">
-        <h2 class="section-title">💬 Popüler incelemeler</h2>
-      </div>
-      <div class="space-y-3">
-        {% for r in popular_reviews %}
-          {% include "partials/review_card.html" with r=r show_poster=True %}
-        {% empty %}
-          <p class="text-zinc-500">Henüz inceleme yok. İlk yazan sen ol!</p>
-        {% endfor %}
-      </div>
-    </section>
+    <div class="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <a href="{% url 'signup' %}" class="rounded-full bg-white px-6 py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 active:scale-[.98]">Günlüğünü başlat</a>
+      <a href="{% url 'login' %}" class="text-sm font-semibold text-zinc-400 transition hover:text-white">Hesabın var mı? <span class="text-zinc-200 underline decoration-white/20 underline-offset-4">Giriş yap</span></a>
+    </div>
+    <p class="mt-5 text-xs text-zinc-500">Ücretsiz. {{ counts.titles|intcomma }} film ve dizi, {{ counts.reviews|intcomma }} inceleme.</p>
+  </div>
+  {# Dönen afiş halkası: geniş ekranda sağ sütunda, telefonda yazıların altında #}
+  <div class="relative z-10 mt-12 min-w-0 lg:mt-0">
+    {% include "partials/poster_orbit.html" with posters=hero_posters %}
+  </div>
+</section>
+{% endif %}
 
-    <section>
-      <div class="mb-4 flex items-center justify-between">
-        <h2 class="section-title">⭐ Tüm zamanların en iyileri</h2>
-        <a href="{% url 'browse' %}?sirala=puan" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
+{# ---------- İzledin ama puanlamadın ---------- #}
+{% if unrated %}
+<section class="mt-14">
+  <h2 class="section-title text-xl sm:text-2xl">İzledin ama puanlamadın</h2>
+  <p class="mt-1 text-sm text-zinc-400">Yıldıza dokun, puanın hemen kaydedilsin.</p>
+  <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% for s in unrated %}{% include "partials/unrated_card.html" with t=s.title s=s %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Bu haftanın afiş duvarları ---------- #}
+{% url 'films' as films_url %}{% url 'series' as series_url %}
+{% include "partials/home_wall.html" with wall=film_wall heading="Bu hafta en çok izlenen filmler" more_url=films_url %}
+{% include "partials/home_wall.html" with wall=series_wall heading="Bu hafta en çok izlenen diziler" more_url=series_url %}
+
+{# ---------- Tüm zamanlar: TMDB oy sayısına göre ---------- #}
+{% if all_time_films %}
+<section class="mt-14">
+  <div class="mb-4 flex items-baseline justify-between gap-3">
+    <div>
+      <h2 class="section-title text-xl sm:text-2xl">Tüm zamanların en çok izlenen filmleri</h2>
+      <p class="mt-1 text-sm text-zinc-400">TMDB'de en çok oy alan filmler</p>
+    </div>
+    <a href="{{ films_url }}" class="text-sm font-semibold text-zinc-400 hover:text-purple-300">Tümü</a>
+  </div>
+  {% include "partials/title_row.html" with items=all_time_films rank=True scrollbar=True %}
+</section>
+{% endif %}
+{% if all_time_series %}
+<section class="mt-14">
+  <div class="mb-4 flex items-baseline justify-between gap-3">
+    <div>
+      <h2 class="section-title text-xl sm:text-2xl">Tüm zamanların en çok izlenen dizileri</h2>
+      <p class="mt-1 text-sm text-zinc-400">TMDB'de en çok oy alan diziler</p>
+    </div>
+    <a href="{{ series_url }}" class="text-sm font-semibold text-zinc-400 hover:text-purple-300">Tümü</a>
+  </div>
+  {% include "partials/title_row.html" with items=all_time_series rank=True scrollbar=True %}
+</section>
+{% endif %}
+
+{# ---------- Arkadaşların bu hafta: kişi kişi ne izledi, kaç puan verdi, ne yazdı ---------- #}
+{% if friends %}
+<section class="mt-14">
+  <h2 class="section-title text-xl sm:text-2xl">Arkadaşların bu hafta</h2>
+  <div class="mt-5 grid gap-4 lg:grid-cols-2">
+    {% for f in friends %}
+      <article class="card overflow-hidden">
+        <header class="flex items-center gap-3 border-b border-white/5 px-4 py-3">
+          <a href="{% url 'profile' f.user.username %}" aria-hidden="true" tabindex="-1">{% avatar f.user "h-10 w-10 text-[15px]" %}</a>
+          <div class="min-w-0 flex-1">
+            <a href="{% url 'profile' f.user.username %}" class="block truncate font-bold text-white hover:text-purple-300">{{ f.user.profile.name }}</a>
+            <p class="text-[13px] text-zinc-400">{{ f.text }}</p>
+          </div>
+          <a href="{% url 'profile_tab' f.user.username 'gunluk' %}" class="shrink-0 text-xs font-semibold text-zinc-400 hover:text-purple-300">Günlüğü</a>
+        </header>
+        <ul class="divide-y divide-white/5">
+          {% for it in f.items %}
+            <li>
+              <a href="{{ it.url }}" class="flex gap-3 px-4 py-3 transition hover:bg-white/[.03]">
+                <div class="w-11 shrink-0">{% poster it.title "sm" link=False dim=False %}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-baseline gap-2">
+                    <p class="truncate text-sm font-bold text-white">{{ it.title.name }}</p>
+                    <span class="shrink-0 text-xs text-zinc-500">{{ it.title.year|default:"" }}</span>
+                    <span class="ml-auto shrink-0 text-xs text-zinc-500">{{ it.day }}</span>
+                  </div>
+                  <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <span class="rounded bg-white/5 px-1.5 py-0.5 font-semibold text-zinc-400">{% if it.title.is_series %}Dizi{% else %}Film{% endif %}</span>
+                    {% if it.entry.rating %}<span class="stars text-sm">{{ it.entry.rating|stars }}</span>{% endif %}
+                    {% include "partials/rewatch_badge.html" with r=it.entry %}
+                  </div>
+                  {% if it.review %}
+                    {% if it.review.spoiler %}
+                      <p class="mt-1.5 text-[13px] font-semibold text-pink-300">⚠ Spoiler içeren bir inceleme yazdı, okumak için tıkla</p>
+                    {% else %}
+                      <p class="mt-1.5 line-clamp-2 text-[13px] leading-snug text-zinc-300">“{{ it.review.text }}”</p>
+                    {% endif %}
+                  {% endif %}
+                </div>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+        {% if f.more %}
+          <a href="{% url 'profile_tab' f.user.username 'gunluk' %}" class="block border-t border-white/5 px-4 py-2.5 text-center text-xs font-semibold text-zinc-400 hover:text-purple-300">+{{ f.more }} yapım daha</a>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Öne çıkan listeler: yatay şerit ---------- #}
+{% if featured_lists %}
+<section class="mt-14">
+  <div class="mb-5 flex items-baseline justify-between gap-3">
+    <h2 class="section-title text-xl sm:text-2xl">Öne çıkan listeler</h2>
+    <a href="{% url 'lists' %}" class="text-sm font-semibold text-zinc-400 hover:text-purple-300">Tümü</a>
+  </div>
+  <div class="thin-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-4">
+    {% for l in featured_lists %}<div class="w-72 shrink-0 snap-start sm:w-80">{% include "partials/list_card.html" with l=l %}</div>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if user.is_authenticated %}
+{# ---------- İzleme takvimi ---------- #}
+{% with a=activity %}
+<section class="card mt-14 p-5 sm:p-8" style="border-color: rgba(192,132,252,.18)" x-data="{d: null, pick(e) { if (e.target.dataset.label) this.d = {...e.target.dataset} }}">
+  <div class="flex flex-wrap items-end justify-between gap-8">
+    <div class="min-w-0 max-w-2xl">
+      <p class="text-sm font-bold text-purple-300">{{ user.profile.name }}, izleme takvimin</p>
+      {% if a.empty %}
+        <h2 class="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl">Bugün ne izledin?</h2>
+        <p class="mt-3 text-zinc-400">Günlüğüne eklediğin her film ve dizi bu takvime işlenir. Bir yapımın sayfasında <b class="text-zinc-200">Günlüğe ekle</b>'ye bas, kareler dolmaya başlasın.</p>
+      {% else %}
+        <h2 class="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl">
+          Son bir yılda {% if a.totals.films %}<span class="gradient-text">{{ a.totals.films }} film</span>{% if a.totals.episodes %} ve {% endif %}{% endif %}{% if a.totals.episodes %}{% if a.totals.films %}{{ a.totals.episodes }} dizi{% else %}<span class="gradient-text">{{ a.totals.episodes }} dizi</span>{% endif %}{% endif %} izledin.
+        </h2>
+        <p class="mt-3 text-zinc-400">Ekranda toplam {{ a.hours|intcomma }} saat geçirdin.{% if a.top_weekday %} En çok {{ a.top_weekday }} günleri izliyorsun.{% endif %}</p>
+      {% endif %}
+      <div class="mt-5 flex flex-wrap gap-3">
+        <a href="{% url 'profile_tab' user.username 'gunluk' %}" class="btn-primary">Günlüğüne git</a>
+        <a href="{% url 'browse' %}" class="btn-ghost">Keşfet</a>
       </div>
-      {% include "partials/title_row.html" with items=top_rated %}
-    </section>
+    </div>
+    <dl class="grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+      <div class="rounded-2xl bg-white/[.04] px-4 py-3"><dt class="text-xs font-semibold text-zinc-400">Bu hafta</dt><dd class="mt-1 text-sm font-bold text-white">{{ a.this_week_text }}</dd></div>
+      <div class="rounded-2xl bg-white/[.04] px-4 py-3"><dt class="text-xs font-semibold text-zinc-400">Aktif gün</dt><dd class="mt-1 text-2xl font-extrabold text-white">{{ a.active_days }}</dd></div>
+      <div class="rounded-2xl bg-white/[.04] px-4 py-3"><dt class="text-xs font-semibold text-zinc-400">En uzun seri</dt><dd class="mt-1 text-2xl font-extrabold text-white">{{ a.best_streak }} <span class="text-sm font-bold text-zinc-400">gün</span></dd></div>
+      <div class="rounded-2xl bg-white/[.04] px-4 py-3"><dt class="text-xs font-semibold text-zinc-400">Toplam</dt><dd class="mt-1 text-2xl font-extrabold text-white">{{ a.hours|intcomma }} <span class="text-sm font-bold text-zinc-400">saat</span></dd></div>
+    </dl>
   </div>
 
-  <aside class="space-y-10">
-    <section>
-      <div class="mb-4 flex items-center justify-between">
-        <h2 class="section-title">📋 Öne çıkan listeler</h2>
-        <a href="{% url 'lists' %}" class="text-sm font-semibold text-zinc-500 hover:text-orange-300">Tümü →</a>
+  <figure class="mt-8">
+    <div class="heat-box flex gap-2">
+      <div class="heat-days shrink-0" aria-hidden="true"><span>Pzt</span><span></span><span>Çar</span><span></span><span>Cum</span><span></span><span>Paz</span></div>
+      <div class="heat-scroll no-scrollbar min-w-0 overflow-x-auto" x-init="$el.scrollLeft = $el.scrollWidth">
+        <div class="heat-months" aria-hidden="true">{% for m in a.months %}<span>{{ m }}</span>{% endfor %}</div>
+        <div class="heat mt-[3px]" role="img" aria-label="Son 53 haftanın izleme takvimi: {{ a.active_days }} gün izledin, bu hafta {{ a.this_week_text }}." @mouseover="pick($event)" @click="pick($event)">
+          {% for week in a.weeks %}{% for day in week %}<span class="heat-cell l{{ day.level }}{% if day.future %} is-future{% endif %}{% if day.today %} is-today{% endif %}" title="{{ day.label }}: {{ day.text }}" data-label="{{ day.label }}" data-text="{{ day.text }}" data-names="{{ day.names }}" :class="d && d.label === $el.dataset.label && 'is-picked'"></span>{% endfor %}{% endfor %}
+        </div>
       </div>
-      <div class="space-y-3">
-        {% for l in featured_lists %}{% include "partials/list_card.html" with l=l %}{% endfor %}
-      </div>
-    </section>
-
-    <section class="card p-5">
-      <h2 class="section-title mb-4 text-base">📺 En sevilen diziler</h2>
-      <ol class="space-y-3">
-        {% for t in top_series %}
-          <li>
-            <a href="{{ t.get_absolute_url }}" class="group flex items-center gap-3">
-              <span class="w-5 text-lg font-black text-zinc-600 group-hover:text-orange-400">{{ forloop.counter }}</span>
-              <div class="w-10 shrink-0">{% poster t "sm" False %}</div>
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-bold text-zinc-200 group-hover:text-white">{{ t.name }}</p>
-                <p class="text-xs text-zinc-500">{{ t.year_label }}</p>
-              </div>
-              <span class="text-sm font-bold text-amber-300">★ {{ t.avg_rating|avg5 }}</span>
-            </a>
-          </li>
-        {% endfor %}
-      </ol>
-    </section>
-  </aside>
+    </div>
+    <figcaption class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+      <p class="min-h-[1.25rem] text-zinc-400" aria-live="polite">
+        <template x-if="d"><span><b class="text-white" x-text="d.label"></b>: <span class="text-zinc-200" x-text="d.text"></span><span x-show="d.names" x-text="' · ' + d.names"></span></span></template>
+        <template x-if="!d"><span>Bir güne gel ya da dokun, o gün ne izlediğini gör.{% if a.estimated %} Süresi bilinmeyen yapımların dakikaları tahminidir.{% endif %}</span></template>
+      </p>
+      <span class="heat-legend flex items-center gap-1 text-xs text-zinc-400" aria-hidden="true">Az <span class="heat-cell"></span><span class="heat-cell l1"></span><span class="heat-cell l2"></span><span class="heat-cell l3"></span><span class="heat-cell l4"></span> Çok</span>
+    </figcaption>
+  </figure>
+</section>
+{% endwith %}
+{% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{% if hero_posters %}<script src="{% asset 'core/orbit.js' %}" defer></script>{% endif %}{% endblock %}

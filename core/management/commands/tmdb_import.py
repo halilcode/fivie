@@ -8,6 +8,8 @@
   python manage.py tmdb_import --title "Kış Uykusu"        # tek yapım
   python manage.py tmdb_import --all                      # hepsi sırayla: popüler -> yıl yıl derin tarama -> ayrıntılar
   python manage.py tmdb_import --refresh                  # TMDB_REFRESH_DAYS (150) günden eski verileri tazele
+  python manage.py tmdb_import --anime                    # Japon animeleri (dizi + film), en az 3 oy alanlar
+  python manage.py tmdb_import --anime --min-votes 1      # daha az bilinen animeler dahil
 
 TMDB koşulları, TMDB'den alınan verinin 6 aydan uzun saklanmasını yasaklar. --refresh komutunu düzenli
 (ör. haftada bir) çalıştırın: eski kayıtlar yeniden çekilir, TMDB'den silinmiş ve sitede kullanılmayan yapımlar kaldırılır.
@@ -22,11 +24,11 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from core import tmdb
-from core.models import Title
+from core.models import Credit, Person, Title
 
 
 class Command(BaseCommand):
@@ -40,7 +42,9 @@ class Command(BaseCommand):
                             help="Oy kademeleriyle derin içe aktarma: en çok oy alandan aza doğru")
         parser.add_argument("--target", type=int, default=None, help="Katalog bu sayıya ulaşınca dur (ör. 50000)")
         parser.add_argument("--by-year", action="store_true", help="Yıl yıl derin tarama yap")
-        parser.add_argument("--min-votes", type=int, default=20, help="Derin taramada en az oy sayısı (düşürdükçe katalog büyür)")
+        parser.add_argument("--min-votes", type=int, default=None,
+                            help="En az oy sayısı: derin taramada varsayılan 20, --anime ile 3 (düşürdükçe katalog büyür)")
+        parser.add_argument("--anime", action="store_true", help="Japon animelerini (dizi ve film) içe aktar")
         parser.add_argument("--from-year", type=int, default=1920)
         parser.add_argument("--to-year", type=int, default=None)
         parser.add_argument("--details", action="store_true", help="Ayrıntısı eksik yapımları tamamla")
@@ -49,6 +53,10 @@ class Command(BaseCommand):
                             help="Son güncellemesi --older-than günden eski (ya da hiç ayrıntısı çekilmemiş) yapımları tazele")
         parser.add_argument("--older-than", type=int, default=settings.TMDB_REFRESH_DAYS,
                             help="--refresh için gün sınırı (varsayılan TMDB_REFRESH_DAYS, 150)")
+        parser.add_argument("--credits", action="store_true",
+                            help="Yönetmen/oyuncu kişi kimlikleri henüz kaydedilmemiş yapımların ayrıntılarını yeniden çek")
+        parser.add_argument("--series-runtime", action="store_true",
+                            help="Bölüm süresi eksik dizilerin ayrıntılarını yeniden çek")
         parser.add_argument("--workers", type=int, default=8, help="Eşzamanlı istek sayısı")
         parser.add_argument("--title", help="Tek bir yapımı TMDB'de ara ve en iyi eşleşmeyi ekle")
         parser.add_argument("--only-match", action="store_true", help="Yalnızca mevcut yapımları TMDB ile eşleştir")
@@ -68,14 +76,27 @@ class Command(BaseCommand):
                 return
             if o["refresh"]:
                 return self.refresh(o["older_than"])
+            if o["credits"]:
+                has = Credit.objects.filter(title=OuterRef("pk"))
+                qs = Title.objects.filter(tmdb_id__isnull=False).exclude(Exists(has))
+                self.import_details(qs, label="kişiler")
+                return self.log(f"Bitti. {Person.objects.count():,} kişi, {Credit.objects.count():,} kayıt.")
+            if o["series_runtime"]:
+                qs = Title.objects.filter(kind=Title.SERIES, tmdb_id__isnull=False, runtime__isnull=True)
+                self.import_details(qs, label="bölüm süreleri")
+                left = qs.count()
+                return self.log(f"Bitti. {left:,} dizinin bölüm süresi TMDB'de de yok.")
             self.target = o["target"]
+            if o["anime"]:
+                return self.import_anime(3 if o["min_votes"] is None else o["min_votes"])
             only_details = o["details"] and not o["all"] and not o["by_year"] and not o["by_votes"]
             if not only_details and not self.reached():
                 self.import_lists(o["sources"], max(1, min(o["pages"], 500)))
             if o["by_votes"] and not self.reached():
                 self.import_by_votes()
             if (o["by_year"] or o["all"]) and not self.reached():
-                self.import_by_year(o["from_year"], o["to_year"] or tmdb.current_year(), o["min_votes"])
+                self.import_by_year(o["from_year"], o["to_year"] or tmdb.current_year(),
+                                    20 if o["min_votes"] is None else o["min_votes"])
             if o["details"] or o["all"]:
                 self.import_details()
         except tmdb.TMDBError as e:
@@ -105,6 +126,22 @@ class Command(BaseCommand):
                 if self.reached():
                     self.log(self.style.SUCCESS(f"Hedefe ulaşıldı: {Title.objects.count():,} yapım."))
                     return
+
+    def import_anime(self, min_votes):
+        """Animasyon türünde, Japonca yapımlar: önce diziler, en çok oy alandan aza doğru."""
+        self.log(f"Animeler içe aktarılıyor (en az {min_votes} oy)…")
+        for kind in (Title.SERIES, Title.FILM):
+            before, n = Title.objects.count(), 0
+            for path, params in tmdb.vote_tier_specs(kind, max(min_votes, 0), None, extra=tmdb.ANIME_FILTER):
+                for items in tmdb.fetch_list(kind, path, params, 500, self.workers):
+                    n += self.save_page(items)
+            self.log(f"anime / {Title(kind=kind).get_kind_display().lower()}: {n:,} işlendi, "
+                     f"+{Title.objects.count() - before:,} yeni")
+        # Türkçe adı olmayanlar Japonca adla geldi: ayrıntıları (İngilizce ad, özet, ekip) şimdi çek
+        unreadable = Title.objects.filter(is_anime=True, tmdb_id__isnull=False).exclude(name__regex=r"[A-Za-z]")
+        self.import_details(unreadable, label="okunur adlar")
+        self.log(self.style.SUCCESS(f"Bitti. Katalogda {Title.objects.filter(is_anime=True).count():,} anime var "
+                                    f"(toplam {Title.objects.count():,} yapım)."))
 
     def log(self, msg):
         m, s = divmod(int(time.monotonic() - self.started), 60)

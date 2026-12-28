@@ -3,7 +3,9 @@
 Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmış veya sertifikalandırılmış değildir.
 """
 
+import hashlib
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 import logging
@@ -16,7 +18,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
-from .models import Genre, Title, tr_normalize
+from .models import Credit, Genre, Person, Title, tr_normalize
 
 log = logging.getLogger(__name__)
 
@@ -112,6 +114,14 @@ def clean(text):
     return (text or "").translate(_INVISIBLE).strip()
 
 
+ANIMATION = 16
+
+
+def is_anime(genre_ids, language, countries):
+    """Anime: Animasyon türünde ve Japonca ya da Japonya yapımı."""
+    return ANIMATION in genre_ids and (language == "ja" or "JP" in (countries or []))
+
+
 def parse(kind, d):
     """Liste, arama ya da detay yanıtını Title alanlarına çevirir. Yalnızca yanıtta olan alanları döndürür."""
     name = clean(d.get("title") or d.get("name"))
@@ -124,6 +134,7 @@ def parse(kind, d):
         "poster_url": _img(d.get("poster_path"), "w500"),
         "backdrop_url": _img(d.get("backdrop_path"), "w1280"),
         "popularity": d.get("popularity") or 0,
+        "vote_count": d.get("vote_count"),  # yoksa None: upsert dolu değeri silmez
         "genre_ids": d.get("genre_ids") or [g["id"] for g in d.get("genres", [])],
     }
     if "tagline" in d:
@@ -132,16 +143,28 @@ def parse(kind, d):
     codes = d.get("origin_country") or [c["iso_3166_1"] for c in d.get("production_countries", [])]
     if codes:
         data["country"] = ", ".join(COUNTRIES.get(c, c) for c in codes[:3])[:100]
+    if data["genre_ids"] and ("original_language" in d or codes):
+        data["is_anime"] = is_anime(data["genre_ids"], d.get("original_language"), codes)
 
     if "credits" in d:  # detay yanıtı
         crew = d["credits"].get("crew", [])
-        data["cast"] = ", ".join(c["name"] for c in d["credits"].get("cast", [])[:6])[:500]
+        cast = d["credits"].get("cast", [])[:6]
+        data["cast"] = ", ".join(c["name"] for c in cast)[:500]
         if kind == Title.FILM:
-            data["director"] = ", ".join(c["name"] for c in crew if c.get("job") == "Director")[:200]
+            makers, maker_role = [c for c in crew if c.get("job") == "Director"], Credit.DIRECTOR
+        else:
+            makers, maker_role = d.get("created_by", []), Credit.CREATOR
+        # Kişileri TMDB kimliğiyle sakla: aynı adlı farklı kişiler (ör. iki ayrı Tom Holland) karışmasın
+        data["_credits"] = [(c["id"], c["name"], maker_role, i) for i, c in enumerate(makers) if c.get("id")] + [
+            (c["id"], c["name"], Credit.CAST, i) for i, c in enumerate(cast) if c.get("id")]
+        if kind == Title.FILM:
+            data["director"] = ", ".join(c["name"] for c in makers)[:200]
             data["runtime"] = d.get("runtime") or None
         else:
-            data["director"] = ", ".join(c["name"] for c in d.get("created_by", []))[:200]
+            data["director"] = ", ".join(c["name"] for c in makers)[:200]
             data["seasons"] = d.get("number_of_seasons") or None
+            # Dizilerde süre bir bölümün süresidir
+            data["runtime"] = (d.get("episode_run_time") or [None])[0] or (d.get("last_episode_to_air") or {}).get("runtime") or None
             ended = d.get("status") in ("Ended", "Canceled")
             data["end_year"] = _year(d.get("last_air_date")) if ended else None
     return data
@@ -181,6 +204,7 @@ def upsert(kind, tmdb_id, data, full=False, match=True):
         title = Title(kind=kind)
     title.tmdb_id = tmdb_id
     genre_ids = data.pop("genre_ids", [])
+    credits = data.pop("_credits", None)
     if title.pk and data.get("name") and data["name"] != title.name:
         title.add_aka(title.name)  # eski (ör. Türkçe) ad aramada bulunmaya devam etsin
     for field, value in data.items():
@@ -191,19 +215,57 @@ def upsert(kind, tmdb_id, data, full=False, match=True):
         setattr(title, field, value)
     if full:
         title.tmdb_synced_at = timezone.now()
+    if title.slug and not has_latin(title.slug) and has_latin(title.name):
+        title.slug = ""  # Japonca adla açılmış, yalnız yıldan oluşan adres (ör. /y/1990/) okunur adla yeniden kurulsun
     title.save()
     if genre_ids:
         title.genres.set(genres_for(genre_ids))
+    if credits is not None:
+        save_credits(title, credits)
     return title
+
+
+def save_credits(title, credits):
+    """Yapımın yönetmen/yaratıcı ve oyuncu kayıtlarını TMDB kişi kimlikleriyle yeniden yazar."""
+    names = {pid: name[:200] for pid, name, _, _ in credits}
+    people = {p.tmdb_id: p for p in Person.objects.filter(tmdb_id__in=names)}
+    missing = [Person(tmdb_id=pid, name=name) for pid, name in names.items() if pid not in people]
+    if missing:
+        Person.objects.bulk_create(missing, ignore_conflicts=True)
+        people = {p.tmdb_id: p for p in Person.objects.filter(tmdb_id__in=names)}
+    renamed = [p for p in people.values() if p.name != names[p.tmdb_id]]
+    for p in renamed:
+        p.name = names[p.tmdb_id]
+    if renamed:
+        Person.objects.bulk_update(renamed, ["name"])
+    Credit.objects.filter(title=title).delete()
+    seen, rows = set(), []
+    for pid, _, role, order in credits:
+        if (pid, role) not in seen:
+            seen.add((pid, role))
+            rows.append(Credit(title=title, person=people[pid], role=role, order=order))
+    Credit.objects.bulk_create(rows)
+
+
+_LATIN = re.compile(r"[A-Za-z]")
+
+
+def has_latin(text):
+    """Adda Latin harf var mı? (Türkçe çevirisi olmayan Japonca/Korece adlar için İngilizcesine bakılır.)"""
+    return bool(_LATIN.search(text or ""))
 
 
 def fetch_detail(kind, tmdb_id):
     d = get(f"/{PATH[kind]}/{tmdb_id}", append_to_response="credits")
-    if not d.get("overview"):  # Türkçe özet yoksa İngilizcesini kullan
+    key = "title" if kind == Title.FILM else "name"
+    if not d.get("overview") or not has_latin(d.get(key)):  # Türkçe özet ya da okunur ad yoksa İngilizcesini kullan
         try:
             en = get(f"/{PATH[kind]}/{tmdb_id}", language="en-US")
-            d["overview"] = en.get("overview", "")
-            d["tagline"] = d.get("tagline") or en.get("tagline", "")
+            if not d.get("overview"):
+                d["overview"] = en.get("overview", "")
+                d["tagline"] = d.get("tagline") or en.get("tagline", "")
+            if not has_latin(d.get(key)) and has_latin(en.get(key)):
+                d[key] = en[key]  # özgün (Japonca) ad original_name olarak kalır, aramada bulunur
         except TMDBError:
             pass
     return parse(kind, d)
@@ -227,9 +289,9 @@ def in_use(title):
                                          title.favorited, title.watchlisted))
 
 
-def enrich(title):
+def enrich(title, force=False):
     """Liste verisiyle eklenmiş ya da verisi eskimiş bir yapımın ayrıntılarını TMDB'den (yeniden) çeker."""
-    if not (enabled() and title.tmdb_id) or not is_stale(title):
+    if not (enabled() and title.tmdb_id) or not (force or is_stale(title)):
         return title
     try:
         return import_title(title.kind, title.tmdb_id)
@@ -244,7 +306,7 @@ def search(q, limit=10):
     """TMDB'de film + dizi arar. Sonuçlar 10 dk önbelleğe alınır."""
     if not (enabled() and q):
         return []
-    key = "tmdb:search:" + tr_normalize(q)[:100]
+    key = "tmdb:search:" + hashlib.md5(tr_normalize(q)[:100].encode()).hexdigest()
     results = cache.get(key)
     if results is None:
         try:
@@ -291,6 +353,9 @@ SOURCES = {
     "top_rated": [(Title.FILM, "/movie/top_rated", {}), (Title.SERIES, "/tv/top_rated", {})],
     "trending": [(Title.FILM, "/trending/movie/week", {}), (Title.SERIES, "/trending/tv/week", {})],
     "now": [(Title.FILM, "/movie/now_playing", {}), (Title.SERIES, "/tv/on_the_air", {})],
+    # Tüm zamanların en çok izlenenleri için: en çok oy alanlar
+    "most_voted": [(Title.FILM, "/discover/movie", {"sort_by": "vote_count.desc"}),
+                   (Title.SERIES, "/discover/tv", {"sort_by": "vote_count.desc"})],
 }
 
 
@@ -336,11 +401,15 @@ VOTE_TIERS = [
 DATE_FIELD = {Title.FILM: "primary_release_date", Title.SERIES: "first_air_date"}
 
 
-def vote_tier_specs(kind, lo, hi, first_year=1870, last_year=None):
-    """Bir oy kademesi için discover sorguları. TMDB 500 sayfa (10.000 sonuç) sınırını aşanları yıl aralıklarına böler."""
+ANIME_FILTER = {"with_genres": ANIMATION, "with_original_language": "ja"}
+
+
+def vote_tier_specs(kind, lo, hi, first_year=1870, last_year=None, extra=None):
+    """Bir oy kademesi için discover sorguları. TMDB 500 sayfa (10.000 sonuç) sınırını aşanları yıl aralıklarına böler.
+    extra: ek discover filtreleri (ör. ANIME_FILTER)."""
     last_year = last_year or current_year() + 2
     path = "/discover/movie" if kind == Title.FILM else "/discover/tv"
-    params = {"sort_by": "vote_count.desc", "include_adult": "false", "vote_count.gte": lo}
+    params = {"sort_by": "vote_count.desc", "include_adult": "false", "vote_count.gte": lo, **(extra or {})}
     if hi is not None:
         params["vote_count.lte"] = hi
 

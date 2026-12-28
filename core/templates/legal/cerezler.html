@@ -1,0 +1,26 @@
+{% extends "legal/base.html" %}
+{% block legal %}
+<p>Çerezler, bir siteyi ziyaret ettiğinde tarayıcına kaydedilen küçük metin dosyalarıdır. fivie <b>yalnızca sitenin çalışması için zorunlu olan çerezleri</b> kullanır. Reklam, analiz ya da takip çerezi kullanmıyoruz; bu yüzden senden çerez onayı istemiyoruz.</p>
+
+<h2>Kullandığımız çerezler</h2>
+<div class="overflow-x-auto">
+  <table>
+    <thead><tr><th>Çerez</th><th>Ne işe yarar</th><th>Süresi</th></tr></thead>
+    <tbody>
+      <tr><td><code>sessionid</code></td><td>Giriş yaptığını hatırlar; kayıt sırasında doğrulama adımını ve Google ile giriş işlemini güvenle tamamlar.</td><td>2 hafta ya da çıkış yapana kadar</td></tr>
+      <tr><td><code>csrftoken</code></td><td>Formların senin adına başka bir site tarafından gönderilmesini engeller (güvenlik).</td><td>1 yıl</td></tr>
+      <tr><td><code>messages</code></td><td>"Yanıtın eklendi" gibi kısa bildirimleri bir sonraki sayfada gösterir.</td><td>Bildirim gösterilince silinir</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Bu çerezler yalnızca fivie tarafından okunur ve başka bir siteyle paylaşılmaz.</p>
+
+<h2>Üçüncü taraf hizmetler</h2>
+<p>Sayfalar açılırken afişler TMDB'den (image.tmdb.org), yazı tipleri Google Fonts'tan, sitenin çalışması için gereken bazı kod dosyaları da cdn.tailwindcss.com, unpkg.com ve cdn.jsdelivr.net'ten yüklenir. Bu hizmetler bize çerez bırakmaz; ancak dosyaları gönderebilmek için IP adresini ve tarayıcı bilgilerini görürler. Bu verileri kendi gizlilik politikalarına göre işlerler.</p>
+
+<h2>Çerezleri nasıl yönetebilirsin?</h2>
+<p>Tarayıcının ayarlarından çerezleri silebilir ya da engelleyebilirsin. Ancak yukarıdaki çerezler zorunlu olduğundan, engellersen giriş yapamaz ve formları gönderemezsin.</p>
+
+<h2>Sorular</h2>
+<p>{% include "legal/_contact.html" %} adresinden bize yazabilirsin. Kişisel verilerinin işlenmesiyle ilgili ayrıntılar <a href="{% url 'legal_kvkk' %}">KVKK Aydınlatma Metni</a>'nde.</p>
+{% endblock %}

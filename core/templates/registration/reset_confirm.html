@@ -1,0 +1,14 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Yeni şifre — fivie{% endblock %}
+{% block emoji %}🔐{% endblock %}
+{% block heading %}{% if validlink %}Yeni şifreni belirle{% else %}Bağlantı geçersiz{% endif %}{% endblock %}
+{% block sub %}{% if validlink %}Kaydettiğinde doğrudan giriş yapmış olacaksın.{% endif %}{% endblock %}
+{% block body %}
+  {% if validlink %}{{ block.super }}{% else %}
+  <div class="card mt-8 space-y-4 p-6 text-sm leading-relaxed text-zinc-300">
+    <p>Bu bağlantının süresi dolmuş ya da daha önce kullanılmış.</p>
+    <a href="{% url 'password_reset' %}" class="btn-primary block w-full py-3 text-center text-base">Yeni bağlantı iste</a>
+  </div>
+  {% endif %}
+{% endblock %}
+{% block button %}Şifreyi kaydet{% endblock %}

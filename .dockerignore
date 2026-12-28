@@ -1,0 +1,14 @@
+.venv/
+.git/
+.claude/
+.env
+cache/
+staticfiles/
+db.sqlite3
+gonderilen-epostalar/
+**/__pycache__/
+*.pyc
+*.bat
+*.ps1
+deploy/
+media

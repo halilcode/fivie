@@ -1,0 +1,12 @@
+{% autoescape off %}Merhaba {{ username }},
+
+fivie hesabını açmak için doğrulama kodun:
+
+    {{ code }}
+
+Kod {{ minutes }} dakika geçerli. Kayıt sayfasındaki kutuya yaz, hesabın hemen açılsın.
+
+Bu kaydı sen başlatmadıysan bu e-postayı yok sayabilirsin; kod girilmedikçe hesap açılmaz.
+
+fivie
+{% endautoescape %}

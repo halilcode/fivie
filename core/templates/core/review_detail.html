@@ -1,72 +1,134 @@
 {% extends "base.html" %}
 {% load fivie humanize %}
 {% block title %}{{ review.user.profile.name }} · {{ review.title.name }} — fivie{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ review.user.profile.name }}, {{ review.title.name }} için{% if review.rating %} {{ review.rating|stars }}{% endif %} — fivie{% endblock %}
+{% block og_description %}{% if review.spoiler %}Spoiler içeriyor, okumak için tıkla.{% else %}{{ review.text|default:"Günlüğüne ekledi."|truncatechars:200 }}{% endif %}{% endblock %}
+{% block og_image_tags %}{% og_image review.title %}{% endblock %}
 {% block content %}
-<div class="mx-auto grid max-w-4xl gap-8 md:grid-cols-[180px_1fr]">
-  <div class="mx-auto w-40 md:w-full">{% poster review.title %}</div>
-  <div class="min-w-0">
-    <a href="{% url 'profile' review.user.username %}" class="flex items-center gap-3">
-      {% avatar review.user "h-10 w-10" %}
-      <div><p class="font-bold text-white">{{ review.user.profile.name }}</p><p class="text-xs text-zinc-500">@{{ review.user.username }}</p></div>
-    </a>
-    <h1 class="mt-5 text-3xl font-extrabold text-white"><a href="{{ review.title.get_absolute_url }}" class="hover:text-orange-300">{{ review.title.name }}</a> <span class="text-xl text-zinc-500">{{ review.title.year }}</span></h1>
-    <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-zinc-500">
-      {% if review.rating %}<span class="stars text-xl">{{ review.rating|stars }}</span>{% endif %}
-      {% if review.watched_on %}<span>{{ review.watched_on|date:"j F Y" }} tarihinde izledi</span>{% endif %}
-      {% if review.rewatch %}<span class="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-bold text-sky-300">↻ tekrar</span>{% endif %}
-    </div>
+{# Arka planda yapımın sahnesi, hafif ve bulanık; sayfa kartsız, açık ve ferah #}
+{% if review.title.backdrop_url %}
+  <div class="pointer-events-none absolute inset-x-0 top-16 -z-10 h-[520px] overflow-hidden" aria-hidden="true">
+    <img src="{{ review.title.backdrop_url }}" alt="" class="h-full w-full scale-110 object-cover object-top opacity-25 blur-[2px]">
+    <div class="absolute inset-0 bg-gradient-to-b from-[#0b0b10]/30 via-[#0b0b10]/75 to-[#0b0b10]"></div>
+  </div>
+{% endif %}
 
-    {% if review.text %}
-      <div class="relative mt-6" x-data="{show: {% if review.spoiler and review.user != user %}false{% else %}true{% endif %}}">
-        {% if review.spoiler %}<span class="mb-2 inline-flex rounded-full bg-pink-500/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink-300">⚠ Spoiler</span>{% endif %}
-        <p class="prose-review text-lg text-zinc-200" :class="show ? '' : 'spoiler-blur'">{{ review.text }}</p>
-        <button x-show="!show" @click="show=true" class="absolute inset-0 top-8 flex items-center justify-center">
-          <span class="rounded-full border border-pink-400/40 bg-black/70 px-4 py-2 text-sm font-bold text-pink-200 backdrop-blur">Spoiler içeriyor — yine de göster</span>
+<div class="mx-auto max-w-2xl">
+  {# Geri: fivie içinden gelindiyse önceki sayfaya, değilse (ya da yanıt gönderdikten sonra) yapımın sayfasına #}
+  <a href="{{ review.title.get_absolute_url }}" x-data
+     @click="const r = document.referrer; if (r.startsWith(location.origin) && new URL(r).pathname !== location.pathname && history.length > 1) { $event.preventDefault(); history.back(); }"
+     class="inline-flex items-center gap-1 text-sm font-semibold text-zinc-400 transition hover:text-white">
+    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    Geri
+  </a>
+
+  {# Başlık: afiş + ne izlendi #}
+  <header class="mt-8 flex items-end gap-5">
+    <div class="w-24 shrink-0 shadow-[0_24px_50px_-16px_rgba(0,0,0,.9)] sm:w-28">{% poster review.title dim=False %}</div>
+    <div class="min-w-0 pb-1">
+      <p class="text-[11px] font-bold uppercase tracking-[.2em] text-purple-300/80">İnceleme</p>
+      <h1 class="mt-1.5 text-3xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-4xl"><a href="{{ review.title.get_absolute_url }}" class="transition hover:text-purple-200">{{ review.title.name }}</a></h1>
+      <p class="mt-1 text-sm font-medium text-zinc-500">{{ review.title.year }}{% if review.title.is_series %} · Dizi{% else %} · Film{% endif %}</p>
+    </div>
+  </header>
+
+  {# Kim, kaç yıldız, ne zaman #}
+  <div class="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+    <a href="{% url 'profile' review.user.username %}" class="group inline-flex items-center gap-2.5">
+      {% avatar review.user "h-9 w-9 text-sm" %}
+      <span class="leading-tight">
+        <span class="block font-bold text-white group-hover:text-purple-200">{{ review.user.profile.name }}</span>
+        <span class="block text-xs text-zinc-500">@{{ review.user.username }}</span>
+      </span>
+    </a>
+    <span class="hidden h-6 w-px bg-white/10 sm:block"></span>
+    {% if review.rating %}<span class="stars text-lg leading-none">{{ review.rating|stars }}</span>{% endif %}
+    {% if review.watched_on %}<span class="text-zinc-500">{{ review.watched_on|date:"j F Y" }}</span>{% endif %}
+    {% include "partials/rewatch_badge.html" with r=review %}
+  </div>
+
+  {# Yazdıkları: büyük, okunaklı #}
+  {% if review.text %}
+    <div class="relative mt-6" x-data="{show: {% if review.spoiler and review.user != user %}false{% else %}true{% endif %}}">
+      {% if review.spoiler %}<span class="mb-3 inline-flex rounded-full bg-pink-500/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-pink-300">⚠ Spoiler</span>{% endif %}
+      <p class="prose-review text-lg leading-relaxed text-zinc-100 sm:text-xl" :class="show ? '' : 'spoiler-blur'">{{ review.text }}</p>
+      <button x-show="!show" @click="show=true" class="absolute inset-0 top-8 flex items-center justify-center">
+        <span class="rounded-full border border-pink-400/40 bg-black/70 px-4 py-2 text-sm font-bold text-pink-200 backdrop-blur">Spoiler içeriyor — yine de göster</span>
+      </button>
+    </div>
+  {% endif %}
+
+  {# Beğeni, beğenenler ve sahibine özel ⋯ menüsü #}
+  <div class="mt-7 flex items-center gap-3">
+    {% url 'like_review' review.pk as like_url %}
+    {% include "partials/like_button.html" with url=like_url liked=review.liked count=review.like_count big=True %}
+    {% if likers %}<div class="flex -space-x-2">{% for u in likers %}<a href="{% url 'profile' u.username %}" title="{{ u.profile.name }}">{% avatar u "h-7 w-7 text-xs ring-2 ring-[#0b0b10]" %}</a>{% endfor %}</div>{% endif %}
+    {% if review.user == user %}
+      <div class="relative ml-auto" x-data="{menu: false}" @click.outside="menu = false" @keydown.escape="menu = false">
+        <button type="button" @click="menu = !menu" :aria-expanded="menu" aria-haspopup="menu" aria-label="İnceleme seçenekleri"
+                class="grid h-10 w-10 place-items-center rounded-full text-zinc-400 transition hover:bg-white/5 hover:text-white">
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
         </button>
+        <div x-show="menu" x-cloak x-transition.opacity.duration.120ms role="menu"
+             class="absolute right-0 top-12 z-20 w-48 overflow-hidden rounded-2xl border border-white/10 bg-[#16131d]/95 p-1.5 text-sm shadow-2xl backdrop-blur">
+          <a href="{% url 'review_edit' review.pk %}" role="menuitem" class="block rounded-xl px-3 py-2 font-semibold text-zinc-200 hover:bg-white/5">Düzenle</a>
+          {% if review.text or not is_viewing %}
+            <button type="button" role="menuitem" @click="menu = false; $refs.clear.showModal()" aria-haspopup="dialog" class="block w-full rounded-xl px-3 py-2 text-left font-semibold text-pink-300 hover:bg-pink-500/10">Yorumunu sil</button>
+          {% endif %}
+          {% if is_viewing %}
+            <button type="button" role="menuitem" @click="menu = false; $refs.drop.showModal()" aria-haspopup="dialog" class="block w-full rounded-xl px-3 py-2 text-left font-semibold text-pink-300 hover:bg-pink-500/10">İzlemeyi sil</button>
+          {% endif %}
+        </div>
+        {% if review.text or not is_viewing %}
+          {% url 'review_clear' review.pk as clear_url %}
+          {% include "partials/confirm_dialog.html" with ref="clear" url=clear_url heading="Yorumun silinsin mi?" confirm_label="Yorumu sil" %}
+        {% endif %}
+        {% if is_viewing %}
+          {% url 'review_delete' review.pk as drop_url %}
+          {% include "partials/confirm_dialog.html" with ref="drop" url=drop_url heading="İzleme silinsin mi?" confirm_label="İzlemeyi sil" %}
+        {% endif %}
       </div>
     {% endif %}
+  </div>
 
-    <div class="mt-6 flex flex-wrap items-center gap-3">
-      {% url 'like_review' review.pk as like_url %}
-      {% include "partials/like_button.html" with url=like_url liked=review.liked count=review.like_count big=True %}
-      {% if likers %}<div class="flex -space-x-2">{% for u in likers %}<a href="{% url 'profile' u.username %}" title="{{ u.profile.name }}">{% avatar u "h-7 w-7 text-xs" %}</a>{% endfor %}</div>{% endif %}
-      {% if review.user == user %}
-        <div class="ml-auto flex gap-2">
-          <a href="{% url 'review_edit' review.pk %}" class="btn-ghost">Düzenle</a>
-          <form method="post" action="{% url 'review_delete' review.pk %}" onsubmit="return confirm('Bu kaydı silmek istediğine emin misin?')">{% csrf_token %}<button class="btn-ghost text-pink-300">Sil</button></form>
-        </div>
-      {% endif %}
-    </div>
+  {# Yanıtlar: kutusuz akış #}
+  <section id="yorumlar" class="mt-12 scroll-mt-24 border-t border-white/[.07] pt-8">
+    <h2 class="text-[11px] font-bold uppercase tracking-[.2em] text-zinc-500">Yanıtlar <span class="ml-1 text-zinc-300">{{ comments|length }}</span></h2>
 
-    <section id="yorumlar" class="mt-12">
-      <h2 class="section-title mb-4">💬 Yorumlar <span class="text-zinc-500">{{ comments|length }}</span></h2>
-      <div class="space-y-3">
+    {% if comments %}
+      <ul class="mt-2">
         {% for c in comments %}
-          <div class="card flex gap-3 p-4">
-            <a href="{% url 'profile' c.user.username %}">{% avatar c.user "h-8 w-8 text-xs" %}</a>
+          <li class="group relative flex gap-3 border-b border-white/[.05] py-5 last:border-0">
+            {% if c.user == review.user %}<span class="absolute -left-4 top-6 h-8 w-0.5 rounded-full bg-gradient-to-b from-purple-400 to-pink-400" aria-hidden="true"></span>{% endif %}
+            <a href="{% url 'profile' c.user.username %}" class="shrink-0">{% avatar c.user "h-9 w-9 text-sm" %}</a>
             <div class="min-w-0 flex-1">
-              <p class="text-sm"><a href="{% url 'profile' c.user.username %}" class="font-bold text-white">{{ c.user.profile.name }}</a> <span class="text-xs text-zinc-500">· {{ c.created_at|naturaltime }}</span></p>
-              <p class="prose-review mt-1 text-sm text-zinc-300">{{ c.text }}</p>
+              <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
+                <a href="{% url 'profile' c.user.username %}" class="font-bold text-white hover:text-purple-200">{{ c.user.profile.name }}</a>
+                {% if c.user == review.user %}<span class="text-[10px] font-bold uppercase tracking-wider text-purple-300">Yazar</span>{% endif %}
+                <span class="text-xs text-zinc-500">{{ c.created_at|naturaltime }}</span>
+              </p>
+              <p class="prose-review mt-1 text-[15px] leading-relaxed text-zinc-300">{{ c.text|mentions }}</p>
             </div>
             {% if user == c.user or user == review.user %}
-              <form method="post" action="{% url 'comment_delete' c.pk %}">{% csrf_token %}<button class="text-xs text-zinc-600 hover:text-pink-400" title="Sil">✕</button></form>
+              <form method="post" action="{% url 'comment_delete' c.pk %}" class="opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">{% csrf_token %}<button class="grid h-8 w-8 place-items-center rounded-full text-zinc-500 hover:bg-pink-500/10 hover:text-pink-300" title="Sil" aria-label="Yanıtı sil"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></form>
             {% endif %}
-          </div>
-        {% empty %}
-          <p class="text-sm text-zinc-500">Henüz yorum yok. Sohbeti sen başlat!</p>
+          </li>
         {% endfor %}
-      </div>
-      {% if user.is_authenticated %}
-        <form method="post" class="mt-4 flex items-start gap-3">
-          {% csrf_token %}
-          {% avatar user "h-9 w-9 text-sm" %}
-          <div class="flex-1">{{ form.text }}{{ form.text.errors }}</div>
-          <button class="btn-primary">Gönder</button>
-        </form>
-      {% else %}
-        <p class="mt-4 text-sm text-zinc-500"><a href="{% url 'login' %}?next={{ request.path|urlencode }}" class="font-bold text-orange-300">Giriş yap</a> ve yorum bırak.</p>
-      {% endif %}
-    </section>
-  </div>
+      </ul>
+    {% else %}
+      <p class="mt-4 text-sm text-zinc-500">Henüz yanıt yok. Sohbeti sen başlat!</p>
+    {% endif %}
+
+    {% if user.is_authenticated %}
+      <form method="post" id="yanit-yaz" class="mt-6 scroll-mt-24"
+            x-data x-init="if (location.hash === '#yanit-yaz') $nextTick(() => $el.querySelector('textarea')?.focus())">
+        {% csrf_token %}
+        {% include "partials/reply_box.html" with review_pk=review.pk %}
+      </form>
+    {% else %}
+      <p class="mt-6 text-sm text-zinc-500"><a href="{% url 'login' %}?next={{ request.path|urlencode }}" class="font-bold text-purple-300">Giriş yap</a> ve yanıt yaz.</p>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

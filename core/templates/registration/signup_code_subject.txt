@@ -1,0 +1,1 @@
+fivie doğrulama kodun: {{ code }}

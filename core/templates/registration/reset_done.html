@@ -1,0 +1,11 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}E-postanı kontrol et — fivie{% endblock %}
+{% block emoji %}📬{% endblock %}
+{% block heading %}E-postanı kontrol et{% endblock %}
+{% block body %}
+<div class="card mt-8 space-y-3 p-6 text-sm leading-relaxed text-zinc-300">
+  <p>Bu bilgilere ait bir hesap varsa, hesaptaki e-posta adresine yeni şifre bağlantısını gönderdik. Bağlantı <b class="text-white">2 saat</b> geçerli.</p>
+  <p class="text-zinc-500">Birkaç dakika içinde gelmezse gereksiz (spam) klasörüne bak. Hesabına hiç e-posta eklemediysen bağlantı gönderilemez; Google ile kayıt olduysan "Google ile devam et"i kullan.</p>
+</div>
+{% endblock %}
+{% block switch %}<a href="{% url 'login' %}" class="font-bold text-purple-300 hover:text-purple-200">← Girişe dön</a>{% endblock %}

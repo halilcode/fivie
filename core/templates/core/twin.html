@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load fivie %}
+{% block title %}İzleme İkizini Bul — fivie{% endblock %}
+{% block description %}En sevdiğin 5 yapımı seç, Türkiye'deki izleme ikizini bul ve sana özel 3 öneri al.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% asset 'core/twin.css' %}">{% endblock %}
+{% block main_class %}twin-main{% endblock %}
+
+{% block content %}
+<section class="twin" data-twin data-stage="intro" aria-labelledby="twin-title">
+  <div class="twin-rain" aria-hidden="true"><div class="twin-rain-tilt"></div></div>
+  <canvas class="twin-fx" data-fx="back" aria-hidden="true"></canvas>
+
+  {# ---------- 1. Giriş ---------- #}
+  <div class="twin-scene twin-intro" data-scene="intro">
+    <div class="twin-emblem" data-emblem aria-hidden="true"></div>
+    <p class="twin-kicker"><span aria-hidden="true"></span>Yeni</p>
+    <h1 id="twin-title" class="twin-title">İzleme İkizini Bul</h1>
+    <p class="twin-lead">En sevdiğin 5 yapımı seç. Türkiye'nin dört bir yanında seninle aynı zevke sahip izleyiciyi arayalım, bulduğumuzda sana 3 yeni öneri getirelim.</p>
+    {% if not user.is_authenticated %}
+      <a class="twin-fancy twin-cta" href="{% url 'login' %}?next={{ request.path|urlencode }}">
+        <span class="twin-fancy-glow" aria-hidden="true"></span><span class="twin-fancy-ring" aria-hidden="true"></span><span class="twin-fancy-shine" aria-hidden="true"></span>
+        Giriş yap, ikizini bul
+      </a>
+      <p class="twin-note">Hesabın yok mu? <a href="{% url 'signup' %}">Ücretsiz kayıt ol</a></p>
+    {% elif watched_count < picks %}
+      <p class="twin-need">İkizini bulmak için en az {{ picks }} yapımı <b>İzledim</b> olarak işaretlemiş olman gerekiyor. Şu an {{ watched_count }} tane var.</p>
+      <a class="twin-fancy twin-cta" href="{% url 'films' %}">
+        <span class="twin-fancy-glow" aria-hidden="true"></span><span class="twin-fancy-ring" aria-hidden="true"></span><span class="twin-fancy-shine" aria-hidden="true"></span>
+        Filmlere göz at
+      </a>
+    {% else %}
+      <button type="button" class="twin-fancy twin-cta" data-start>
+        <span class="twin-fancy-glow" aria-hidden="true"></span><span class="twin-fancy-ring" aria-hidden="true"></span><span class="twin-fancy-shine" aria-hidden="true"></span>
+        İkizimi bul
+      </button>
+      <p class="twin-note">İzlediğin {{ watched_count }} yapımın arasından seçeceksin.</p>
+    {% endif %}
+  </div>
+
+  {# ---------- 2. Seçim ---------- #}
+  <div class="twin-scene twin-pick" data-scene="pick" hidden>
+    <div class="twin-panel">
+      <header class="twin-pick-head">
+        <div>
+          <h2 class="twin-pick-title">Favori {{ picks }} yapımını seç</h2>
+          <p class="twin-pick-sub">İzlediklerinin arasından seni en iyi anlatan beşini işaretle.</p>
+        </div>
+        <p class="twin-count" aria-live="polite"><b data-count>0</b><span>/{{ picks }}</span></p>
+      </header>
+      <div class="twin-meter" data-meter aria-hidden="true">{% for i in "12345" %}<i></i>{% endfor %}</div>
+      <label class="twin-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" placeholder="İzlediklerinde ara…" autocomplete="off" data-search aria-label="İzlediklerinde ara">
+      </label>
+      <div class="twin-grid" data-grid></div>
+      <p class="twin-empty" data-empty hidden>Bu adla izlediğin bir yapım yok.</p>
+      <footer class="twin-tray">
+        <p class="twin-hint" data-hint aria-live="polite"></p>
+        <div class="twin-slots" data-slots>
+          {% for i in "12345" %}<button type="button" class="twin-slot" data-slot aria-label="{{ i }}. seçim boş"><span aria-hidden="true">{{ i }}</span><img alt=""></button>{% endfor %}
+        </div>
+        <button type="button" class="twin-fancy twin-go" data-go disabled>
+          <span class="twin-fancy-glow" aria-hidden="true"></span><span class="twin-fancy-ring" aria-hidden="true"></span><span class="twin-fancy-shine" aria-hidden="true"></span>
+          <span data-go-label>{{ picks }} yapım seç</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  {# ---------- 3. Dünyada tarama ---------- #}
+  <div class="twin-scene twin-scan" data-scene="scan" hidden>
+    <div class="twin-scan-head">
+      <p class="twin-scan-title"><span data-scan-title>İkiziniz aranıyor</span><span class="twin-dots" aria-hidden="true">...</span></p>
+      <p class="twin-scan-status" data-status></p>
+    </div>
+    <div class="twin-globe-slot" data-globe></div>
+    <div class="twin-progress" aria-hidden="true"><i data-progress></i></div>
+    <div class="twin-error" data-error hidden>
+      <p data-error-text></p>
+      <button type="button" class="twin-ghost" data-retry>Seçime dön</button>
+    </div>
+  </div>
+
+  {# ---------- 4. İkiz bulundu ---------- #}
+  <div class="twin-scene twin-found" data-scene="found" hidden>
+    <div class="twin-found-wrap">
+      <div class="twin-found-hero">
+        <div class="twin-found-text">
+          <p class="twin-found-kicker">Eşleşme tamamlandı</p>
+          <h2 class="twin-found-title" data-found-title>İkiziniz bulundu!</h2>
+          <div class="twin-place">
+            <span class="twin-place-pin" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 6.1 12.3 6.4 12.6a.8.8 0 0 0 1.2 0C12.9 21.3 19 14.2 19 9a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2Z"/></svg>
+            </span>
+            <div><b data-ilce></b><span data-il></span></div>
+          </div>
+        </div>
+        <div class="twin-map-wrap"><div class="twin-map" data-map aria-hidden="true"></div></div>
+      </div>
+
+      <section class="twin-recs" aria-labelledby="twin-recs-title">
+        <div class="twin-recs-head">
+          <h3 id="twin-recs-title">Bu üçü tam sana göre</h3>
+          <p>Seçtiğin {{ picks }} yapıma bakarak seçtik.</p>
+        </div>
+        <div class="twin-rec-grid" data-recs></div>
+        <div class="twin-actions">
+          <button type="button" class="twin-fancy twin-cta twin-cta--sm" data-save-all>
+            <span class="twin-fancy-glow" aria-hidden="true"></span><span class="twin-fancy-ring" aria-hidden="true"></span><span class="twin-fancy-shine" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+            <span data-save-all-label>Üçünü de izleyeceklerime kaydet</span>
+          </button>
+          <button type="button" class="twin-ghost" data-again>Yeniden dene</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <canvas class="twin-fx twin-fx--front" data-fx="front" aria-hidden="true"></canvas>
+  <div class="twin-flash" aria-hidden="true"></div>
+  <p class="sr-only" aria-live="polite" data-live></p>
+</section>
+{{ twin_data|json_script:"twin-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% asset 'core/twin-world.js' %}" defer></script>
+<script src="{% asset 'core/twin.js' %}" defer></script>
+{% endblock %}

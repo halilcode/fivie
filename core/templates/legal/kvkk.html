@@ -1,0 +1,63 @@
+{% extends "legal/base.html" %}
+{% block legal %}
+<p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi uyarınca, fivie'yi kullanırken kişisel verilerinin kim tarafından, hangi amaçla ve hangi hukuki sebeple işlendiğini, kimlere aktarıldığını ve haklarını anlatır.</p>
+
+<h2>1. Veri sorumlusu</h2>
+<p>Kişisel verilerin veri sorumlusu <b>{{ controller }}</b>'dir (bundan sonra "fivie"). Bize {% include "legal/_contact.html" %} adresinden ulaşabilirsin.</p>
+
+<h2>2. Hangi kişisel verileri işliyoruz?</h2>
+<ul>
+  <li><b>Kimlik ve iletişim:</b> kullanıcı adı, görünen ad, e-posta adresi; isteğe bağlı olarak profil fotoğrafı ve "hakkımda" yazısı.</li>
+  <li><b>Hesap güvenliği:</b> parolan (yalnızca geri döndürülemez biçimde şifrelenmiş hâliyle; parolanı biz de göremeyiz), e-posta doğrulama ve şifre sıfırlama işlemleri için geçici kodlar.</li>
+  <li><b>Google ile giriş:</b> bu yolu seçersen Google'ın bize ilettiği hesap kimliği ve e-posta adresi. Google parolan bize hiç gelmez.</li>
+  <li><b>Site içindeki etkinliğin:</b> puanların, incelemelerin, yanıtların, beğenilerin, izleme kayıtların ve tarihleri, listelerin, izleme listen, favorilerin, takip ettiğin ve seni takip eden kişiler.</li>
+  <li><b>İşlem güvenliği:</b> IP adresin ve tarayıcı bilgilerin (kayıt, giriş ve e-posta gönderme denemelerini sınırlamak ve sunucu kayıtları için).</li>
+</ul>
+
+<h2>3. Hangi amaçlarla ve hangi hukuki sebeplerle?</h2>
+<ul>
+  <li><b>Üyeliğin açılması ve hizmetin sunulması</b> (hesabının oluşturulması, giriş, profilinin ve içeriklerinin gösterilmesi, e-posta doğrulama ve şifre sıfırlama e-postaları): KVKK m. 5/2-c, bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması.</li>
+  <li><b>Güvenlik ve kötüye kullanımın önlenmesi</b> (deneme sınırları, sahte hesap ve spam önleme, hata giderme): KVKK m. 5/2-f, temel hak ve özgürlüklerine zarar vermemek kaydıyla meşru menfaatimiz.</li>
+  <li><b>Hukuki yükümlülükler ve uyuşmazlıklar</b> (yetkili makamların yasal talepleri, bir hakkın tesisi veya korunması): KVKK m. 5/2-ç ve m. 5/2-e.</li>
+</ul>
+<p>Kişisel verilerini reklam, pazarlama ya da profilleme amacıyla kullanmıyor, kimseye satmıyoruz.</p>
+
+<h2>4. Nasıl topluyoruz?</h2>
+<p>Verilerin; kayıt ve ayarlar formlarını doldurduğunda, siteyi kullandığında (puan verme, yazma, beğenme gibi), Google ile giriş yaptığında Google üzerinden ve tarayıcının siteye bağlandığında otomatik olarak, elektronik ortamda toplanır.</p>
+
+<h2 id="aktarim">5. Kimlere aktarıyoruz?</h2>
+<p>Verilerini yalnızca hizmetin çalışması için gerektiği kadar şu taraflarla paylaşıyoruz:</p>
+<ul>
+  <li><b>Sunucu (barındırma) hizmeti:</b> sitenin ve veritabanının çalıştığı sunucu.</li>
+  <li><b>Google LLC (ABD):</b> doğrulama ve şifre sıfırlama e-postalarının gönderilmesi (Gmail), Google ile giriş ve yazı tipleri (Google Fonts). Yazı tipleri yüklenirken IP adresin Google'a ulaşır.</li>
+  <li><b>The Movie Database (TMDB, ABD):</b> afiş ve görseller TMDB'nin sunucularından yüklenir; bu sırada IP adresin TMDB'ye ulaşır. TMDB'ye hesap bilgilerin gönderilmez.</li>
+  <li><b>İçerik dağıtım ağları (cdn.tailwindcss.com, unpkg.com, cdn.jsdelivr.net):</b> sitenin çalışması için gereken kod dosyaları buralardan yüklenir; bu sırada IP adresin bu hizmetlere ulaşır.</li>
+  <li><b>Yetkili kamu kurum ve kuruluşları:</b> yalnızca yasal bir talep olduğunda ve kanunun izin verdiği ölçüde.</li>
+</ul>
+<p>Bu hizmetlerin bir kısmı yurt dışında bulunduğundan, ilgili veriler hizmetin sunulabilmesi için gerekli olduğu ölçüde KVKK m. 9'a uygun olarak yurt dışına aktarılır.</p>
+
+<h2>6. Ne kadar süre saklıyoruz?</h2>
+<ul>
+  <li>Hesap bilgilerin ve içeriklerin, hesabın açık kaldığı sürece saklanır. Hesabını <a href="{% url 'settings' %}#hesap-sil">Ayarlar</a>'dan sildiğinde hemen silinir; e-postayla istersen en geç 30 gün içinde sileriz.</li>
+  <li>Kayıt sırasında e-postana gönderilen doğrulama kodu 15 dakika, şifre sıfırlama bağlantısı 2 saat geçerlidir.</li>
+  <li>Deneme sınırları için tutulan IP adresi bilgisi en fazla 1 saat saklanır.</li>
+  <li>Veritabanının son 7 yedeği tutulur; eski yedekler yenileri alındıkça kendiliğinden silinir.</li>
+</ul>
+
+<h2>7. KVKK m. 11 kapsamındaki hakların</h2>
+<p>Bize başvurarak:</p>
+<ul>
+  <li>kişisel verilerinin işlenip işlenmediğini öğrenme, işlenmişse buna ilişkin bilgi isteme,</li>
+  <li>işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,</li>
+  <li>yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+  <li>eksik veya yanlış işlenmişse düzeltilmesini isteme,</li>
+  <li>KVKK m. 7'deki şartlar çerçevesinde silinmesini veya yok edilmesini isteme,</li>
+  <li>düzeltme ve silme işlemlerinin, verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+  <li>işlenen verilerin münhasıran otomatik sistemlerle analiz edilmesi suretiyle aleyhine bir sonuç çıkmasına itiraz etme,</li>
+  <li>kanuna aykırı işleme sebebiyle zarara uğrarsan zararın giderilmesini talep etme</li>
+</ul>
+<p>haklarına sahipsin. Profil bilgilerini ve e-posta adresini <a href="{% url 'settings' %}">Ayarlar</a> sayfasından kendin de düzeltebilir, hesabını ve tüm verilerini yine oradan kendin silebilirsin.</p>
+
+<h2>8. Nasıl başvurursun?</h2>
+<p>Taleplerini, hesabında kayıtlı e-posta adresinden {% include "legal/_contact.html" %} adresine yazarak iletebilirsin. Başvurunda adını, kullanıcı adını ve talebini açıkça belirtmen yeterli. Başvurun en geç 30 gün içinde ücretsiz olarak sonuçlandırılır. Başvurunun reddedilmesi, cevabı yetersiz bulman ya da süresinde cevap verilmemesi hâlinde Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsin.</p>
+{% endblock %}

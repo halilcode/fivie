@@ -104,6 +104,11 @@ class SmokeTests(TestCase):
 
     def test_signup(self):
         self.client.logout()
-        r = self.client.post(reverse("signup"), {"username": "yeni", "password1": "Gizli-sifre-42", "password2": "Gizli-sifre-42"})
+        r = self.client.post(reverse("signup"), {"username": "yeni", "email": "yeni@example.com",
+                                                 "password1": "Gizli-sifre-42", "password2": "Gizli-sifre-42"})
+        self.assertRedirects(r, reverse("signup_verify"))
+        from django.core import mail
+        code = mail.outbox[-1].subject.rsplit(" ", 1)[-1]
+        r = self.client.post(reverse("signup_verify"), {"code": code})
         self.assertRedirects(r, reverse("home"))
         self.assertTrue(User.objects.get(username="yeni").profile)
